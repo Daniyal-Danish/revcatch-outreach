@@ -1,6 +1,6 @@
 @echo off
-rem Local fallback for the daily outreach run (Windows Task Scheduler).
-rem The normal run is the GitHub Actions workflow; only use one of the two at a time.
+rem Backup for the GitHub Actions run (Windows Task Scheduler, Mon-Thu 8:30 am).
+rem It pulls first and skips if the cloud already ran today, so emails never go out twice.
 rem All the rules (skip days, ramp, lead top-up) live in daily.ts.
 rem Output is appended to scripts\outreach\data\send-log-pc.txt, then the data is
 rem pushed to GitHub so the cloud run always has the latest send history.
