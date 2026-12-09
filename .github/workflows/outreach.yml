@@ -16,6 +16,10 @@ on:
         description: "Ignore day/time rules"
         type: boolean
         default: false
+      self_test:
+        description: "Send test email to myself (checks Gmail sign-in; no prospects emailed)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,7 +51,14 @@ jobs:
 
       - run: npm ci
 
+      - name: Self-test (Gmail sign-in, inbox read, email to yourself)
+        if: ${{ inputs.self_test }}
+        run: |
+          npx tsx scripts/outreach/check-replies.ts
+          npx tsx scripts/outreach/send.ts --send --test "$OUTREACH_SMTP_USER"
+
       - name: Run daily outreach
+        if: ${{ !inputs.self_test }}
         run: |
           ARGS=""
           if [ "${{ inputs.dry }}" = "true" ]; then ARGS="$ARGS --dry"; fi
