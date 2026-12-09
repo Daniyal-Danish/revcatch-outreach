@@ -37,3 +37,35 @@ would send -> store@homecomfortcentre.com (Home Comfort Centre)
 ===== Wed Dec  9 03:36:24 EST 2026 =====
 Daily outreach 12/9/2026, 3:36:25 AM (dry run)
 Stopping: these settings are missing or empty (GitHub: Settings > Secrets > Actions): OUTREACH_SMTP_HOST, OUTREACH_SMTP_PORT, OUTREACH_SMTP_USER, OUTREACH_SMTP_PASS
+===== Wed Dec  9 03:40:58 EST 2026 =====
+Daily outreach 12/9/2026, 3:40:58 AM (dry run)
+Staying at 10/day: day 1 of at least 4 at this level (0 sent at this level, 0.0% bounced, 0.0% stop replies, 0 send errors).
+DRY RUN: 10 emails
+
+--- To: service@metroheat.com
+Subject: Missed calls at Metropolitan Heating & Air Conditioning
+
+Hi Metropolitan Heating & Air Conditioning team,
+
+When a Toronto homeowner calls about a dead furnace and your crew is busy on a job, who picks up?
+
+RevCatch answers the calls you miss, books the job, and texts back anyone who hangs up.
+
+If you're interested, let's hop on a quick call and talk it through. Grab a time here: https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1nL1rCoW9TQCKZXusfWzJxMWiesRytCToAdp96SdWly2CxHCjOZLlSGfqFsnulg1vfPVZbPKkA.
+
+Daniyal, RevCatch
+71 Thorncliffe Park Dr, Toronto, ON M4H 1L3
+Not interested? Reply "stop" and I won't email again.
+---
+HTML: <div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#222"><p style="margin:0 0 12px">Hi Metropolitan Heating &amp; Air Conditioning team,</p><p style="margin:0 0 12px">When a Toronto homeowner calls about a dead furnace and your crew is busy on a job, who picks up?</p><p style="margin:0 0 12px">RevCatch answers the calls you miss, books the job, and texts back anyone who hangs up.</p><p style="margin:0 0 12px">If you're interested, let's hop on a quick call and talk it through. <a href="https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1nL1rCoW9TQCKZXusfWzJxMWiesRytCToAdp96SdWly2CxHCjOZLlSGfqFsnulg1vfPVZbPKkA">Grab a time here</a>.</p><p style="margin:0 0 12px">Daniyal, RevCatch<br>71 Thorncliffe Park Dr, Toronto, ON M4H 1L3<br>Not interested? Reply "stop" and I won't email again.</p></div>
+---
+
+would send -> jass@jrgmechanical.ca (JRG Mechanical)
+would send -> info@merseyheating.ca (Mersey Heating and Air Conditioning)
+would send -> info@climaxair.ca (Climax Heat & Air Conditioning)
+would send -> info@camheating.com (Cambridge Heating and Cooling)
+would send -> service@thermocoolmech.com (Thermocool Mechanical)
+would send -> info@seasonalhomecomfort.ca (Seasonal Home Comfort)
+would send -> info@northwestgas.ca (Northwest Gas Ltd.)
+would send -> info@city-energy.ca (City Energy Heating & Air Conditioning)
+would send -> store@homecomfortcentre.com (Home Comfort Centre)
