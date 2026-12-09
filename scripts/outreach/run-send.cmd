@@ -1,9 +1,15 @@
 @echo off
-rem Daily outreach run (Windows Task Scheduler, Mon-Thu 7:45 am).
-rem All the rules (skip days, ramp-up, lead top-up) live in daily.ts.
-rem Output is appended to scripts\outreach\data\send-log.txt.
+rem Local fallback for the daily outreach run (Windows Task Scheduler).
+rem The normal run is the GitHub Actions workflow; only use one of the two at a time.
+rem All the rules (skip days, ramp, lead top-up) live in daily.ts.
+rem Output is appended to scripts\outreach\data\send-log.txt, then the data is
+rem pushed to GitHub so the cloud run always has the latest send history.
 rem Usage: run-send.cmd [--dry] [--force]
 cd /d "%~dp0..\.."
+git pull --quiet --rebase >nul 2>&1
 echo. >> "scripts\outreach\data\send-log.txt"
-echo ===== %DATE% %TIME% ===== >> "scripts\outreach\data\send-log.txt"
+echo ===== %DATE% %TIME% (PC) ===== >> "scripts\outreach\data\send-log.txt"
 call npx tsx scripts/outreach/daily.ts %* >> "scripts\outreach\data\send-log.txt" 2>&1
+git add scripts/outreach/data >nul 2>&1
+git diff --cached --quiet || git commit --quiet -m "Outreach data (PC run) %DATE% %TIME%"
+git push --quiet >nul 2>&1
