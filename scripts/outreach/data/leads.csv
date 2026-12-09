@@ -1,22 +1,22 @@
 email,business,category,priority,city,website,phone,source_url,found_at,status
 ,GTA Aire Heating and Cooling,hvac,1,Toronto,,+1 9057638100,,2026-12-08,no_email
 ,Southern Comfort Heating & Air Conditioning,hvac,1,Toronto,,+1-647-746-9496,,2026-12-08,no_email
-service@metroheat.com,Metropolitan Heating & Air Conditioning,hvac,1,Toronto,https://www.metroheat.com/,,https://www.metroheat.com/,2026-12-08,new
+service@metroheat.com,Metropolitan Heating & Air Conditioning,hvac,1,Toronto,https://www.metroheat.com/,,https://www.metroheat.com/,2026-12-08,sent
 ,Dupont Heating & Air Conditioning,hvac,1,Toronto,,+1 416-532-2859,,2026-12-08,no_email
 ,Visic Bros Heating Co. Ltd.,hvac,1,Toronto,,+1 416-763-2130,,2026-12-08,no_email
-jass@jrgmechanical.ca,JRG Mechanical,hvac,1,Toronto,https://jrgmechanical.ca/,+1-416-568-3531,https://jrgmechanical.ca/contact/,2026-12-08,new
-info@merseyheating.ca,Mersey Heating and Air Conditioning,hvac,1,Scarborough,https://www.merseyheating.ca/,+1-416-752-8351,openstreetmap,2026-12-08,new
-info@climaxair.ca,Climax Heat & Air Conditioning,hvac,1,Toronto,https://www.climaxair.ca/,+1-416-353-2535,https://www.climaxair.ca/,2026-12-08,new
+jass@jrgmechanical.ca,JRG Mechanical,hvac,1,Toronto,https://jrgmechanical.ca/,+1-416-568-3531,https://jrgmechanical.ca/contact/,2026-12-08,sent
+info@merseyheating.ca,Mersey Heating and Air Conditioning,hvac,1,Scarborough,https://www.merseyheating.ca/,+1-416-752-8351,openstreetmap,2026-12-08,sent
+info@climaxair.ca,Climax Heat & Air Conditioning,hvac,1,Toronto,https://www.climaxair.ca/,+1-416-353-2535,https://www.climaxair.ca/,2026-12-08,sent
 ,Controlled Comfort Air,hvac,1,Peel Region,,+1-905-271-7001,,2026-12-08,no_email
 guelphhvacbranchdl@noble.ca,Noble,hvac,1,Toronto,https://locations.noble.ca/toronto-1007,+1 416-537-1099,https://locations.noble.ca/toronto-1007,2026-12-08,skip
-info@camheating.com,Cambridge Heating and Cooling,hvac,1,Toronto,https://www.camheating.com/,,https://www.camheating.com/,2026-12-08,new
+info@camheating.com,Cambridge Heating and Cooling,hvac,1,Toronto,https://www.camheating.com/,,https://www.camheating.com/,2026-12-08,sent
 ,Cambridge Heating Cooling,hvac,1,Peel Region,https://www.orthoworld.ca/,,,2026-12-08,no_email
-service@thermocoolmech.com,Thermocool Mechanical,hvac,1,Etobicoke,https://thermocoolmech.com/,+1-905-264-8099,https://thermocoolmech.com/,2026-12-08,new
-info@seasonalhomecomfort.ca,Seasonal Home Comfort,hvac,1,Peel Region,http://seasonalhomecomfort.ca,+1-416-937-5620,http://seasonalhomecomfort.ca,2026-12-08,new
-info@northwestgas.ca,Northwest Gas Ltd.,hvac,1,Brampton,https://www.northwestgas.ca/,+1-905-458-1021,https://www.northwestgas.ca/,2026-12-08,new
+service@thermocoolmech.com,Thermocool Mechanical,hvac,1,Etobicoke,https://thermocoolmech.com/,+1-905-264-8099,https://thermocoolmech.com/,2026-12-08,sent
+info@seasonalhomecomfort.ca,Seasonal Home Comfort,hvac,1,Peel Region,http://seasonalhomecomfort.ca,+1-416-937-5620,http://seasonalhomecomfort.ca,2026-12-08,sent
+info@northwestgas.ca,Northwest Gas Ltd.,hvac,1,Brampton,https://www.northwestgas.ca/,+1-905-458-1021,https://www.northwestgas.ca/,2026-12-08,sent
 ,Momentum Plumbing & Drain,hvac,1,Vaughan,http://thornhillplumbing.ca/,+1-647-459-5633,,2026-12-08,no_email
-info@city-energy.ca,City Energy Heating & Air Conditioning,hvac,1,Markham,https://www.city-energy.ca,+1-647-830-0083,https://www.city-energy.ca,2026-12-08,new
-store@homecomfortcentre.com,Home Comfort Centre,hvac,1,York Region,https://www.homecomfortcentre.com/,,https://www.homecomfortcentre.com/contactus,2026-12-08,new
+info@city-energy.ca,City Energy Heating & Air Conditioning,hvac,1,Markham,https://www.city-energy.ca,+1-647-830-0083,https://www.city-energy.ca,2026-12-08,sent
+store@homecomfortcentre.com,Home Comfort Centre,hvac,1,York Region,https://www.homecomfortcentre.com/,,https://www.homecomfortcentre.com/contactus,2026-12-08,sent
 info@limcancertified.ca,Limcan Certified Heating and Air Conditioning,hvac,1,Whitby,https://www.limcancertified.ca/,+1-905-427-2577,openstreetmap,2026-12-08,new
 info@atlascare.ca,AtlasCare Heating & Cooling,hvac,1,Oakville,https://www.atlascare.ca/,+1-647-905-0482,openstreetmap,2026-12-08,new
 alliance.markham@gmail.com,Alliance Energy Source,hvac,1,Markham,https://alliancehvac.ca/,+1-905-470-7555,https://alliancehvac.ca/,2026-12-08,new

@@ -69,3 +69,19 @@ would send -> info@seasonalhomecomfort.ca (Seasonal Home Comfort)
 would send -> info@northwestgas.ca (Northwest Gas Ltd.)
 would send -> info@city-energy.ca (City Energy Heating & Air Conditioning)
 would send -> store@homecomfortcentre.com (Home Comfort Centre)
+===== Wed Dec  9 12:42:45 EST 2026 =====
+Daily outreach 12/9/2026, 12:42:45 PM
+No emails sent yet, so no replies to check.
+Staying at 10/day: day 1 of at least 4 at this level (0 sent at this level, 0.0% bounced, 0.0% stop replies, 0 send errors).
+SENDING: 10 emails
+
+[1/10] sent -> service@metroheat.com
+[2/10] sent -> jass@jrgmechanical.ca
+[3/10] sent -> info@merseyheating.ca
+[4/10] sent -> info@climaxair.ca
+[5/10] sent -> info@camheating.com
+[6/10] sent -> service@thermocoolmech.com
+[7/10] sent -> info@seasonalhomecomfort.ca
+[8/10] sent -> info@northwestgas.ca
+[9/10] sent -> info@city-energy.ca
+[10/10] sent -> store@homecomfortcentre.com
