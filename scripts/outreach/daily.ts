@@ -16,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { arg, DATA_DIR, LEADS_FILE, readCsv, readSuppress, SENT_FILE, type Lead } from "./lib";
+import { arg, DATA_DIR, LEADS_FILE, loadEnv, readCsv, readSuppress, SENT_FILE, type Lead } from "./lib";
 
 const dry = arg("dry") === "true";
 const force = arg("force") === "true";
@@ -118,6 +118,15 @@ function run(script: string, args: string[]) {
 function main() {
   const now = new Date();
   console.log(`Daily outreach ${now.toLocaleString()}${dry ? " (dry run)" : ""}`);
+  loadEnv();
+  const REQUIRED = ["OUTREACH_SMTP_HOST", "OUTREACH_SMTP_PORT", "OUTREACH_SMTP_USER", "OUTREACH_SMTP_PASS",
+    "OUTREACH_FROM_NAME", "OUTREACH_MAILING_ADDRESS", "OUTREACH_BOOKING_LINK"];
+  const missing = REQUIRED.filter((k) => !process.env[k]?.trim());
+  if (missing.length) {
+    console.log(`Stopping: these settings are missing or empty (GitHub: Settings > Secrets > Actions): ${missing.join(", ")}`);
+    process.exitCode = 1;
+    return;
+  }
   if (!force) {
     const bad = badDay(now);
     if (bad) return console.log(`Skipping: ${bad}.`);
