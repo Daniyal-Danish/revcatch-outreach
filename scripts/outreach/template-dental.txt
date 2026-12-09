@@ -1,0 +1,15 @@
+Subject: missed calls at {{business}}
+Hi {{business}} team,
+
+Quick question: what happens when someone calls the front desk after hours or while the line is busy?
+
+Most clinics lose a few new-patient calls a week that way. RevCatch answers those calls with a natural-sounding receptionist, books the appointment into your schedule, and texts back anyone who hangs up. You only pay 5% of the bookings it brings in, so there's nothing to lose.
+
+Worth a 10-minute call this week? You can also hear it yourself: +1 (365) 600-5831.
+
+{{from_name}}
+RevCatch | revcatch.ca
+
+--
+{{from_name}}, RevCatch, {{mailing_address}}
+You're getting this because your email is listed on your website. Reply "unsubscribe" and I won't email you again.

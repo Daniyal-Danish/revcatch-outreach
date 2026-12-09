@@ -1,0 +1,68 @@
+name: Daily outreach
+
+on:
+  schedule:
+    # Mon–Thu. GitHub uses UTC, which shifts with daylight saving, so run at both
+    # 11:45 and 12:45 UTC; daily.ts sends only once a day, never before 7 am Toronto time.
+    - cron: "45 11 * * 1-4"
+    - cron: "45 12 * * 1-4"
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "Preview only (send nothing)"
+        type: boolean
+        default: true
+      force:
+        description: "Ignore day/time rules"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: outreach
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      TZ: America/Toronto
+      OUTREACH_SMTP_HOST: ${{ secrets.OUTREACH_SMTP_HOST }}
+      OUTREACH_SMTP_PORT: ${{ secrets.OUTREACH_SMTP_PORT }}
+      OUTREACH_SMTP_USER: ${{ secrets.OUTREACH_SMTP_USER }}
+      OUTREACH_SMTP_PASS: ${{ secrets.OUTREACH_SMTP_PASS }}
+      OUTREACH_FROM_NAME: ${{ secrets.OUTREACH_FROM_NAME }}
+      OUTREACH_MAILING_ADDRESS: ${{ secrets.OUTREACH_MAILING_ADDRESS }}
+      OUTREACH_BOOKING_LINK: ${{ secrets.OUTREACH_BOOKING_LINK }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run daily outreach
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry }}" = "true" ]; then ARGS="$ARGS --dry"; fi
+          if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          echo "===== $(date) =====" >> scripts/outreach/data/send-log.txt
+          npx tsx scripts/outreach/daily.ts $ARGS 2>&1 | tee -a scripts/outreach/data/send-log.txt
+          exit ${PIPESTATUS[0]}
+
+      # Always save lead/send history, even if sending failed part-way,
+      # so the next run never emails anyone twice.
+      - name: Save data
+        if: always()
+        run: |
+          git config user.name "outreach-bot"
+          git config user.email "outreach-bot@users.noreply.github.com"
+          git add scripts/outreach/data
+          git diff --cached --quiet || git commit -m "Outreach data $(date +%F_%H%M)"
+          git push
