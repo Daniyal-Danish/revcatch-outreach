@@ -115,6 +115,17 @@ function run(script: string, args: string[]) {
   return r.status ?? 1;
 }
 
+/** Write lastRun=today to ramp.json and push it. Returns false if it couldn't be pushed. */
+function claimToday(r: Ramp, today: string): boolean {
+  fs.writeFileSync(RAMP_FILE, JSON.stringify({ ...r, lastRun: today }, null, 2));
+  const repo = path.join(__dirname, "..", "..");
+  const git = (...a: string[]) => spawnSync("git", a, { cwd: repo, encoding: "utf8" });
+  git("add", RAMP_FILE);
+  git("commit", "-q", "-m", `Outreach: claim ${today} run`);
+  // A failed push means another run (cloud or PC) pushed first: play safe and don't send.
+  return git("push", "-q").status === 0;
+}
+
 function main() {
   const now = new Date();
   console.log(`Daily outreach ${now.toLocaleString()}${dry ? " (dry run)" : ""}`);
@@ -136,8 +147,10 @@ function main() {
 
   const today = ymd(now);
   const before = loadRamp(today);
-  // The cloud schedule fires twice a day (UTC vs daylight saving); only the first one sends.
+  // The cloud fires twice a day (UTC vs daylight saving) and the PC is a backup: only the first one sends.
   if (!force && before.lastRun === today) return console.log("Skipping: already ran today.");
+  // Claim today on GitHub *before* sending, so the backup sees it even while a long batch is still going.
+  if (!dry && !claimToday(before, today)) return console.log("Skipping: couldn't record today's run on GitHub, so not sending (avoids double emails).");
   // Handle stop replies and bounces first, so today's decision uses fresh numbers.
   if (!dry) run("check-replies.ts", []);
   const blocked = fs.existsSync(BLOCK_FILE);
