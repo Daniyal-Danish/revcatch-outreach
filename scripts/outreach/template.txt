@@ -3,7 +3,7 @@ Hi {{business}} team,
 
 When a {{caller}} calls about {{hook}} and your crew is busy on a job, who picks up?
 
-RevCatch answers the calls you miss, books the job, and texts back anyone who hangs up.
+RevCatch picks up for you: every call, 24/7, or just the ones you can't get to. It answers their questions, books the job, and texts back anyone who hangs up.
 
 If you're interested, let's hop on a quick call and talk it through. [Grab a time here]({{booking_link}}).
 

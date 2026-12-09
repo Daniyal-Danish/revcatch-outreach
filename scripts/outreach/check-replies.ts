@@ -19,7 +19,7 @@ const FREE_MAIL = /^(gmail|yahoo|hotmail|outlook|live|icloud|aol|rogers|bell|sym
 
 // Keep only what the person wrote, not the quoted original email.
 // Our own template text, in case a mail app quotes it without ">" markers.
-const OURS = /who picks up\?|RevCatch answers the calls you miss|Not interested\? Reply/i;
+const OURS = /who picks up\?|RevCatch answers the calls you miss|RevCatch picks up for you|Not interested\? Reply/i;
 
 export function ownWords(text: string) {
   const lines: string[] = [];
