@@ -1,2 +1,6 @@
 node_modules/
 .env
+# The PC backup's own clone of this repo (see scripts/outreach/pc-run.mjs), and its files.
+.runner/
+.outreach-runner
+.pc-run.log

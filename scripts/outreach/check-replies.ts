@@ -51,11 +51,35 @@ export async function checkReplies({ quiet = false } = {}) {
     return sentEmails.has(from) ? from : byDomain.get(from.split("@")[1]);
   };
 
-  const since = new Date(Math.min(...sent.map((s) => Date.parse(s.sent_at))) - 86400000);
-  const client = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user, pass }, logger: false });
-  await client.connect();
+  // Look back 30 days at most: each reply is recorded the first time it's seen, and reading the
+  // whole (growing) inbox every morning would get slower and slower.
+  const firstSend = Math.min(...sent.map((s) => Date.parse(s.sent_at)));
+  const since = new Date(Math.max(firstSend - 86400000, Date.now() - 30 * 86400000));
+  const client = new ImapFlow({
+    host: process.env.OUTREACH_IMAP_HOST || "imap.gmail.com", port: 993, secure: true, auth: { user, pass }, logger: false,
+    connectionTimeout: 30_000, greetingTimeout: 20_000, socketTimeout: 120_000,
+  });
+  // A slow or stuck inbox must never hold up the day's emails: give up after 4 minutes.
+  let timedOut = false;
+  const guard = setTimeout(() => { timedOut = true; try { client.close(); } catch {} }, 4 * 60_000);
 
   const updates = new Map<string, { status: "replied" | "unsubscribed" | "bounced"; note: string }>();
+  try {
+    await client.connect();
+    await readInbox(client, since, sentEmails, matchLead, updates);
+    await client.logout().catch(() => {});
+  } catch (e) {
+    try { client.close(); } catch {}
+    throw timedOut ? new Error("the inbox check took over 4 minutes, so it was skipped") : e;
+  } finally {
+    clearTimeout(guard);
+  }
+  return applyUpdates(updates, quiet);
+}
+
+type Update = { status: "replied" | "unsubscribed" | "bounced"; note: string };
+
+async function readInbox(client: ImapFlow, since: Date, sentEmails: Set<string>, matchLead: (from: string) => string | undefined, updates: Map<string, Update>) {
   const lock = await client.getMailboxLock("INBOX");
   try {
     const uids = (await client.search({ since }, { uid: true })) || [];
@@ -85,9 +109,10 @@ export async function checkReplies({ quiet = false } = {}) {
     }
   } finally {
     lock.release();
-    await client.logout();
   }
+}
 
+function applyUpdates(updates: Map<string, Update>, quiet: boolean) {
   // Apply: only report changes we haven't recorded before.
   const leads = readCsv(LEADS_FILE) as Lead[];
   const suppressed = readSuppress();

@@ -1,0 +1,9 @@
+# LF everywhere (the scripts write LF), so Windows checkouts don't show phantom changes.
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Append-only data: if two runs both added lines, keep both instead of a merge conflict.
+scripts/outreach/data/sent.csv merge=union
+scripts/outreach/data/suppress.txt merge=union
+scripts/outreach/data/send-errors.csv merge=union
+scripts/outreach/data/send-log.txt merge=union
+scripts/outreach/data/send-log-pc.txt merge=union

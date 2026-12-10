@@ -274,6 +274,9 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
 
   const target = Number(arg("target", "0")); // stop after this many new emails (0 = check everything)
+  // stop looking after this many minutes (0 = no limit), so a slow crawl never holds up sending
+  const maxMinutes = Number(arg("max-minutes", "0"));
+  const deadline = maxMinutes ? Date.now() + maxMinutes * 60_000 : Infinity;
   const save = () =>
     writeCsv(LEADS_FILE, LEAD_COLS, [...existing, ...fresh].sort(
       (a, b) => Number(a.priority || 9) - Number(b.priority || 9) || a.category.localeCompare(b.category),
@@ -281,7 +284,7 @@ async function main() {
   const emailCount = () => fresh.filter((l) => l.status === "new").length;
 
   const worker = async () => {
-    while (todo.length && (!target || emailCount() < target)) {
+    while (todo.length && (!target || emailCount() < target) && Date.now() < deadline) {
       const p = todo.shift()!;
       const hit = await findEmail(p);
       done++;
@@ -299,6 +302,7 @@ async function main() {
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
+  if (Date.now() >= deadline) console.log(`\nStopped after ${maxMinutes} min; the rest are checked next time.`);
 
   save();
   const withEmail = emailCount();

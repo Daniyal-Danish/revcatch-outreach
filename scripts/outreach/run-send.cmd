@@ -1,15 +1,12 @@
 @echo off
-rem Backup for the GitHub Actions run (Windows Task Scheduler, Mon-Thu 8:30 am).
-rem It pulls first and skips if the cloud already ran today, so emails never go out twice.
-rem All the rules (skip days, ramp, lead top-up) live in daily.ts.
-rem Output is appended to scripts\outreach\data\send-log-pc.txt, then the data is
-rem pushed to GitHub so the cloud run always has the latest send history.
+rem PC backup for the daily outreach (Task Scheduler "RevCatch Daily Outreach", Mon-Thu 8:30 am).
+rem Task Scheduler runs the copy in outreach-cloud\.runner, the backup's own clone of the repo.
+rem It sends only if the cloud hasn't sent today. Details: pc-run.mjs. Log: data\send-log-pc.txt.
 rem Usage: run-send.cmd [--dry] [--force]
-cd /d "%~dp0..\.."
-git pull --quiet --rebase --autostash >nul 2>&1
-echo. >> "scripts\outreach\data\send-log-pc.txt"
-echo ===== %DATE% %TIME% (PC) ===== >> "scripts\outreach\data\send-log-pc.txt"
-call npx tsx scripts/outreach/daily.ts %* >> "scripts\outreach\data\send-log-pc.txt" 2>&1
-git add scripts/outreach/data >nul 2>&1
-git diff --cached --quiet || git commit --quiet -m "Outreach data (PC run) %DATE% %TIME%"
-git push --quiet >nul 2>&1
+rem It's all one ( ) block because cmd reads a block in full before running it, and the run
+rem updates this very file from GitHub while it's going.
+(
+  cd /d "%~dp0..\.."
+  node scripts\outreach\pc-run.mjs %*
+  exit /b
+)
