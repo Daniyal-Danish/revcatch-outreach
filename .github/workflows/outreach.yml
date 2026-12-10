@@ -2,13 +2,15 @@ name: Daily outreach
 
 on:
   schedule:
-    # Mon–Thu at :45 past each hour from 11:45 to 16:45 UTC = 6:45–11:45 am Toronto in winter
-    # (7:45 am – 12:45 pm in summer). GitHub sometimes skips scheduled runs, so there are several
-    # tries a day: the first one after 7 am sends, the later ones see "already ran today".
-    # The 11 am run checks that emails went out today and fails (GitHub emails you) if not.
+    # Mon–Thu. UTC times: :45 past 11–16 and :15 past 13–16 = 6:45–11:45 am Toronto in winter
+    # (7:45 am – 12:45 pm in summer). GitHub's scheduler skips many runs (in Dec 2026 it skipped
+    # every one for this repo), hence the many tries and the outside trigger below. The first try
+    # after 7 am sends; later tries stop in seconds. The 11 am tries check that emails went out
+    # and fail (GitHub emails you) if not.
     - cron: "45 11-16 * * 1-4"
-    # One-off check that GitHub's scheduler runs this workflow (Wed Dec 9, 8:45 pm Toronto).
-    - cron: "45 1 10 12 *"
+    - cron: "15 13-16 * * 1-4"
+  # The Run workflow button, and the outside trigger (cron-job.org, see README), which sends
+  # dry=false at 7:45, 8:45, 9:45, 10:45 and 11:45 am Toronto, Mon–Thu.
   workflow_dispatch:
     inputs:
       dry:
@@ -23,6 +25,11 @@ on:
         description: "Send test email to myself (checks Gmail sign-in; no prospects emailed)"
         type: boolean
         default: false
+  # Editing this file starts a preview run, so a broken file shows up (and GitHub emails you)
+  # right away instead of on the next send day.
+  push:
+    branches: [main]
+    paths: [".github/workflows/outreach.yml"]
 
 permissions:
   contents: write
@@ -32,7 +39,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Most tries find today already taken, or fall outside 7–11 am: they stop here in seconds,
+  # before anything is installed, and leave no commit. Previews, forced runs, self-tests and
+  # the 11 am check always go on. If this check itself breaks, the run goes on too.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          TZ: America/Toronto
+          MANUAL: ${{ github.event_name == 'push' || inputs.dry || inputs.force || inputs.self_test }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hour=$(date +%-H); today=$(date +%F); go=true; why=""
+          if [ "$MANUAL" != "true" ]; then
+            if [ "$hour" -lt 7 ] || [ "$hour" -ge 12 ]; then
+              go=false; why="it's $(date '+%a %-I:%M %p') in Toronto, outside 7-11 am"
+            elif [ "$hour" -lt 11 ] && curl -sf --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github.raw+json" \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/outreach/data/ramp.json?ref=main" \
+                | grep -Eq "\"lastRun\": *\"$today\""; then
+              go=false; why="today is already taken by an earlier run"
+            fi
+          fi
+          if [ "$go" = "true" ]; then echo "Going ahead."; else echo "Nothing to do: $why."; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   run:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.go != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
@@ -68,23 +106,30 @@ jobs:
           npx tsx scripts/outreach/send.ts --send --test "$OUTREACH_SMTP_USER"
 
       # The log is written outside the repo while running (daily.ts may resync the repo)
-      # and added to data/send-log.txt by the Save step.
+      # and added to data/send-log.txt by the Save step. A push (edit of this file) previews.
       - name: Run daily outreach
         if: ${{ !inputs.self_test }}
         run: |
           ARGS=""
-          if [ "${{ inputs.dry }}" = "true" ]; then ARGS="$ARGS --dry"; fi
+          if [ "${{ inputs.dry }}" = "true" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then ARGS="$ARGS --dry"; fi
           if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
           npx tsx scripts/outreach/daily.ts $ARGS 2>&1 | tee "$RUNNER_TEMP/run.log"
           exit ${PIPESTATUS[0]}
 
       # Always save lead/send history, even if sending failed part-way, so the next run never
-      # emails anyone twice. Retries if the PC backup pushed at the same moment.
+      # emails anyone twice. Retries if the PC backup pushed at the same moment. Runs that only
+      # skipped, checked or previewed changed no data and leave no commit.
       - name: Save data
         if: always()
         run: |
-          { echo; echo "===== $(date) ($GITHUB_EVENT_NAME) ====="; cat "$RUNNER_TEMP/run.log" 2>/dev/null; } >> scripts/outreach/data/send-log.txt
-          git add scripts/outreach/data
+          DATA=scripts/outreach/data
+          if [ -z "$(git status --porcelain -- "$DATA")" ] && git fetch -q origin main \
+             && git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "No data changed: nothing to save."
+            exit 0
+          fi
+          { echo; echo "===== $(date) ($GITHUB_EVENT_NAME) ====="; cat "$RUNNER_TEMP/run.log" 2>/dev/null; } >> "$DATA/send-log.txt"
+          git add "$DATA"
           git diff --cached --quiet || git commit -q -m "Outreach data $(date +%F_%H%M)"
           for i in 1 2 3 4 5; do
             git push -q origin HEAD:main && exit 0
