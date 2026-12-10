@@ -85,3 +85,21 @@ SENDING: 10 emails
 [8/10] sent -> info@northwestgas.ca
 [9/10] sent -> info@city-energy.ca
 [10/10] sent -> store@homecomfortcentre.com
+
+===== Thu Dec 10 07:58:35 EST 2026 (workflow_dispatch) =====
+Daily outreach 12/10/2026, 7:45:28 AM [cloud]
+Inbox check: 0 new replies, 0 unsubscribed, 0 bounced.
+
+Staying at 10/day: day 2 of at least 4 at this level (10 sent at this level, 0.0% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 10 emails
+
+[1/10] sent -> alliance.markham@gmail.com
+[2/10] sent -> info@hvac-group.com
+[3/10] sent -> info@airtemp-hvac.ca
+[4/10] sent -> service@neelands.com
+[5/10] sent -> info@burlingtonheating.ca
+[6/10] sent -> sales@airquest.ca
+[7/10] sent -> victoria@abwair.ca
+[8/10] sent -> info@weil-mclain.ca
+[9/10] sent -> info@fabtexfilters.com
+[10/10] sent -> order@meridianvalve.ca
