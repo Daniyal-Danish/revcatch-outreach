@@ -15,7 +15,17 @@ import { Resolver } from "node:dns/promises";
 
 const UA = "Mozilla/5.0 (compatible; revcatch-lead-finder/1.0)";
 
-export type Hit = { email: string; source: string } | { blocked: true } | null;
+export type Hit = { email: string; source: string } | { blocked: true } | { offIcp: true } | null;
+
+// Not a contractor: suppliers, distributors, manufacturers, filter/parts shops, duct cleaners.
+// Checked against the business name (find-leads) and the home page's title and description.
+export const NOT_CONTRACTOR_NAME =
+  /suppl(y|ies)|wholesale|distribut|manufactur|\bmfg\b|filtration|\bfilters?\b|\bducts?\b|\bvalves?\b|specialties|\bparts\b|showroom|engineering|rentals?\b|\bstores?\b|plastics|^(weil-mclain|lennox|carrier|trane|goodman|daikin|rheem|bradford white|navien|viessmann|grundfos|uponor|stelpro|fantech|ipex|moen|kohler)\b/i;
+const NOT_CONTRACTOR_SITE =
+  /\b(suppliers?|distributors?|distributing|wholesalers?|wholesale|manufacturers?|manufacturing|parts and accessories|one[- ]stop (hvac )?shop|lowest prices)\b/i;
+// Duct cleaning or water filtration alone; many contractors offer it next to repairs and installs.
+const ONLY_CLEANING = /\b(duct cleaning|filtration)\b/i;
+const CONTRACTOR_WORK = /repair|install|plumb|heat pumps?|air condition|\bac\b|furnace (service|replacement)/i;
 type Page = { url: string; html: string };
 
 export function normUrl(u: string) {
@@ -188,6 +198,10 @@ export async function findEmail(website: string): Promise<Hit> {
   const home = await get(website);
   if (!home || [website, home.url].some((u) => NOT_OWN_SITE.test(hostOf(u)))) return null;
   if (NO_SOLICIT.test(home.html)) return { blocked: true };
+  const title = home.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+  const desc = home.html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i)?.[1] ?? "";
+  const about = entities(`${title} ${desc}`);
+  if (NOT_CONTRACTOR_SITE.test(about) || (ONLY_CLEANING.test(about) && !CONTRACTOR_WORK.test(about))) return { offIcp: true };
   const pages = [home];
   const links = contactLinks(home);
   const read = async (url: string) => {

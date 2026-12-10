@@ -19,7 +19,7 @@
  */
 import path from "node:path";
 import { arg, DATA_DIR, LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, sleep, writeCsv, type Lead } from "./lib";
-import { findEmail, normUrl } from "./site-email";
+import { findEmail, normUrl, NOT_CONTRACTOR_NAME } from "./site-email";
 
 loadEnv();
 const OVERTURE_FILE = path.join(DATA_DIR, "overture-gta.csv");
@@ -184,6 +184,7 @@ async function main() {
   const seen = new Set(existing.flatMap((l) => [l.email.toLowerCase(), digits(l.phone), hostOf(l.website)]).filter(Boolean));
   const todo = uniq
     .filter((p) => ![hostOf(p.website), digits(p.phone)].some((k) => k && seen.has(k)))
+    .filter((p) => !NOT_CONTRACTOR_NAME.test(p.name)) // suppliers, manufacturers, duct cleaners...
     .sort((a, b) => ICP[a.category].priority - ICP[b.category].priority);
   console.log(`${uniq.length} unique businesses, ${todo.length} new. Checking websites for emails...\n`);
 
@@ -210,7 +211,7 @@ async function main() {
       const email = hit && "email" in hit ? hit.email : "";
       if (email && (seen.has(email) || suppressed.has(email))) continue;
       if (email) seen.add(email);
-      const status = hit && "blocked" in hit ? "do_not_email" : email ? "new" : "no_email";
+      const status = hit && "blocked" in hit ? "do_not_email" : hit && "offIcp" in hit ? "skip" : email ? "new" : "no_email";
       fresh.push({
         email, business: p.name, category: p.category, priority: String(ICP[p.category].priority), city: p.city,
         website: p.website, phone: p.phone, source_url: email ? (hit as { source: string }).source : "",
