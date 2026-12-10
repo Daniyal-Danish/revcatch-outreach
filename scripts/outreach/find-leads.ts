@@ -19,6 +19,7 @@
  */
 import path from "node:path";
 import { arg, DATA_DIR, LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, sleep, writeCsv, type Lead } from "./lib";
+import { findEmail, normUrl } from "./site-email";
 
 loadEnv();
 const OVERTURE_FILE = path.join(DATA_DIR, "overture-gta.csv");
@@ -46,9 +47,8 @@ const GTA_PLACES = [
 ];
 
 const icpKeys = arg("icp", Object.keys(ICP).join(","))!.split(",").map((s) => s.trim()).filter((k) => ICP[k]);
-const UA = "Mozilla/5.0 (compatible; revcatch-lead-finder/1.0)";
 
-type Place = { name: string; website: string; email?: string; phone: string; city: string; category: string };
+type Place = { name: string; website: string; phone: string; city: string; category: string };
 
 // ---------- OpenStreetMap ----------
 async function overpassQuery(q: string) {
@@ -91,7 +91,6 @@ async function fromOsm(): Promise<Place[]> {
       out.push({
         name: p.name,
         website: normUrl(p.website || p["contact:website"] || ""),
-        email: p.email || p["contact:email"],
         phone: p.phone || p["contact:phone"] || "",
         city: p["addr:city"] || t.region,
         category: catOf(p),
@@ -155,89 +154,9 @@ function fromOverture(): Place[] {
   if (!rows.length) { console.log("No data/overture-gta.csv: run `python scripts/outreach/overture.py` for ~2,700 more."); return []; }
   const out = rows
     .filter((r) => icpKeys.includes(r.category))
-    .map((r) => ({ name: r.name, category: r.category, website: normUrl(r.website), email: r.email || undefined, phone: r.phone, city: r.city }));
+    .map((r) => ({ name: r.name, category: r.category, website: normUrl(r.website), phone: r.phone, city: r.city }));
   console.log(`Overture Maps: ${out.length} businesses`);
   return out;
-}
-
-// ---------- website email extraction ----------
-function normUrl(u: string) {
-  if (!u) return "";
-  return /^https?:\/\//i.test(u) ? u : `https://${u}`;
-}
-
-async function get(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(12000), redirect: "follow" });
-    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) return null;
-    return (await res.text()).slice(0, 1_500_000);
-  } catch {
-    return null;
-  }
-}
-
-const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}/gi;
-const JUNK = /(^example@|@mysite\.|example\.|sentry|wixpress|godaddy|domain\.com|email\.com|yourdomain|yoursite|@\d|\.(png|jpe?g|gif|webp|svg|css|js)$)/i;
-const NO_SOLICIT = /(no|do not|don't)\s+(send\s+)?(unsolicited|commercial|marketing|solicit)/i;
-const ROLE_RANK = ["info", "contact", "hello", "office", "admin", "service", "sales", "dispatch", "estimates", "quotes"];
-
-function extractEmails(html: string): string[] {
-  const decoded = html.replace(/&#64;|&#x40;|\[at\]|\(at\)/gi, "@").replace(/%40/g, "@");
-  const found = new Set<string>();
-  for (const m of decoded.matchAll(EMAIL_RE)) {
-    const e = m[0].toLowerCase().replace(/^mailto:/, "").replace(/\.$/, "");
-    if (!JUNK.test(e)) found.add(e);
-  }
-  return [...found];
-}
-
-function contactLinks(html: string, base: string): string[] {
-  const out = new Set<string>();
-  for (const m of html.matchAll(/href=["']([^"'#]+)["']/gi)) {
-    if (!/contact|about|team|location|quote|estimate/i.test(m[1])) continue;
-    try {
-      const u = new URL(m[1], base);
-      if (u.hostname === new URL(base).hostname) out.add(u.href);
-    } catch {}
-    if (out.size >= 3) break;
-  }
-  return [...out];
-}
-
-function pickBest(emails: string[], website: string): string | undefined {
-  let host = "";
-  try { host = new URL(website).hostname.replace(/^www\./, ""); } catch {}
-  const score = (e: string) => {
-    const [local, dom] = e.split("@");
-    let s = 0;
-    if (host && (dom === host || host.endsWith(dom) || dom.endsWith(host))) s += 10;
-    const r = ROLE_RANK.indexOf(local);
-    if (r !== -1) s += 5 - r * 0.1;
-    if (/noreply|no-reply|privacy|careers|jobs|hr|billing|accounting/.test(local)) s -= 20;
-    return s;
-  };
-  return emails.sort((a, b) => score(b) - score(a)).find((e) => score(e) > -10);
-}
-
-type Hit = { email: string; source: string } | { blocked: true } | null;
-
-async function findEmail(p: Place): Promise<Hit> {
-  const osmEmail = p.email ? { email: p.email.toLowerCase(), source: "public map listing" } : null;
-  if (!p.website) return osmEmail;
-  const home = await get(p.website);
-  if (!home) return osmEmail;
-  if (NO_SOLICIT.test(home)) return { blocked: true };
-  const pages: [string, string][] = [[p.website, home]];
-  for (const link of contactLinks(home, p.website)) {
-    const html = await get(link);
-    if (!html) continue;
-    if (NO_SOLICIT.test(html)) return { blocked: true };
-    pages.push([link, html]);
-  }
-  const all = pages.flatMap(([url, html]) => extractEmails(html).map((e) => ({ e, url })));
-  const best = pickBest([...new Set(all.map((x) => x.e))], p.website);
-  if (best) return { email: best, source: all.find((x) => x.e === best)!.url };
-  return osmEmail;
 }
 
 const digits = (s: string) => s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
@@ -286,7 +205,7 @@ async function main() {
   const worker = async () => {
     while (todo.length && (!target || emailCount() < target) && Date.now() < deadline) {
       const p = todo.shift()!;
-      const hit = await findEmail(p);
+      const hit = p.website ? await findEmail(p.website) : null;
       done++;
       const email = hit && "email" in hit ? hit.email : "";
       if (email && (seen.has(email) || suppressed.has(email))) continue;
