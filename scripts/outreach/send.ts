@@ -26,8 +26,9 @@ loadEnv();
 const live = arg("send") === "true";
 const limit = Number(arg("limit", "30"));
 const templateFile = arg("template", path.join(__dirname, "template.txt"))!;
-const minGap = Number(arg("min-gap", "60")) * 1000;
-const maxGap = Number(arg("max-gap", "180")) * 1000;
+// 45–120 s apart: looks human, and a 50-email day stays well inside GitHub's free minutes.
+const minGap = Number(arg("min-gap", "45")) * 1000;
+const maxGap = Number(arg("max-gap", "120")) * 1000;
 
 const env = (k: string) => {
   const v = process.env[k];
@@ -68,7 +69,11 @@ function render(tpl: string, l: Lead) {
 async function main() {
   const tpl = fs.readFileSync(templateFile, "utf8");
   // Handle "stop" replies, bounces and interested replies before emailing anyone.
-  if (live) await checkReplies({ quiet: true });
+  // A problem reading the inbox must never stop the day's sending.
+  if (live) {
+    try { await checkReplies({ quiet: true }); }
+    catch (e) { console.log(`Warning: couldn't check the inbox (${(e as Error).message}). Sending anyway; it'll be checked next run.`); }
+  }
   const leads = readCsv(LEADS_FILE) as Lead[];
   const sent = readCsv(SENT_FILE);
   const sentSet = new Set(sent.map((s) => s.email.toLowerCase()));

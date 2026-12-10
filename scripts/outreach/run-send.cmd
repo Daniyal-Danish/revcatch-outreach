@@ -6,7 +6,7 @@ rem Output is appended to scripts\outreach\data\send-log-pc.txt, then the data i
 rem pushed to GitHub so the cloud run always has the latest send history.
 rem Usage: run-send.cmd [--dry] [--force]
 cd /d "%~dp0..\.."
-git pull --quiet --rebase >nul 2>&1
+git pull --quiet --rebase --autostash >nul 2>&1
 echo. >> "scripts\outreach\data\send-log-pc.txt"
 echo ===== %DATE% %TIME% (PC) ===== >> "scripts\outreach\data\send-log-pc.txt"
 call npx tsx scripts/outreach/daily.ts %* >> "scripts\outreach\data\send-log-pc.txt" 2>&1
