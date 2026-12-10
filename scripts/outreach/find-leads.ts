@@ -8,7 +8,7 @@
  *
  * Sources:
  *   - OpenStreetMap: free, no key, but only lists ~100 GTA trades businesses.
- *   - Overture Maps: free open data, ~1,700 GTA trades businesses. Run
+ *   - Overture Maps: free open data, ~2,700 GTA trades businesses. Run
  *     `python scripts/outreach/overture.py` first to download them.
  *   - Google Places (if GOOGLE_PLACES_API_KEY is in .env): thousands. ~400 calls
  *     per full run, inside Google's monthly free tier.
@@ -152,7 +152,7 @@ async function fromGoogle(key: string): Promise<Place[]> {
 // ---------- Overture Maps (run overture.py first) ----------
 function fromOverture(): Place[] {
   const rows = readCsv(OVERTURE_FILE);
-  if (!rows.length) { console.log("No data/overture-gta.csv: run `python scripts/outreach/overture.py` for ~1,700 more."); return []; }
+  if (!rows.length) { console.log("No data/overture-gta.csv: run `python scripts/outreach/overture.py` for ~2,700 more."); return []; }
   const out = rows
     .filter((r) => icpKeys.includes(r.category))
     .map((r) => ({ name: r.name, category: r.category, website: normUrl(r.website), email: r.email || undefined, phone: r.phone, city: r.city }));

@@ -3,22 +3,78 @@ Pulls GTA plumbers, HVAC and roofing businesses from Overture Maps (open data,
 free, no key) into data/overture-gta.csv, which find-leads.ts then uses.
 
     pip install duckdb
-    python scripts/outreach/overture.py            # latest release
-    python scripts/outreach/overture.py --categories   # list matching categories
+    python scripts/outreach/overture.py                # latest release: adds new places, keeps the rows already there
+    python scripts/outreach/overture.py --categories   # what's taken, by Overture category
+
+Which places count:
+  - Overture's trade categories (plumbing, HVAC, roofing), at any confidence: a weak
+    match only costs find-leads one website check.
+  - Places in general contractor, home service and neighbouring categories, or with no
+    category, whose name says the trade ("... Plumbing & Heating", "... Mechanical", "... Eavestrough").
+  - Not suppliers, cleaners, or waterproofers (unless they also do plumbing or drains).
+
+CASL: the email Overture has for a place comes from map listings, not the business's own
+website, so it isn't kept, and neither are social, directory or manufacturer pages given as
+a website. find-leads then only finds emails on the business's own site.
 """
 import csv, os, re, sys, urllib.request
+from collections import Counter
+from urllib.parse import urlparse
 import duckdb
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "data", "overture-gta.csv")
+COLS = ["name", "category", "website", "email", "phone", "city"]
 
 # GTA bounding box (Burlington -> Clarington, Lake Ontario -> Georgina)
 XMIN, XMAX, YMIN, YMAX = -80.0, -78.45, 43.28, 44.45
 # Places inside that box but outside the GTA
-NOT_GTA = re.compile(r"hamilton|stoney creek|ancaster|dundas|waterdown|grimsby|guelph|barrie|bradford|innisfil|orangeville|port perry\b(?!.*scugog)|peterborough|cambridge|kitchener|waterloo|brantford|st\.? catharines|niagara|erin\b|mono\b|new tecumseth|alliston|beeton|tottenham", re.I)
+NOT_GTA = re.compile(
+    r"hamilton|stoney creek|ancaster|dundas|waterdown|grimsby|guelph|barrie|bradford|innisfil|orangeville|port perry\b(?!.*scugog)|peterborough|cambridge|kitchener|waterloo|brantford|st\.? catharines|niagara|erin\b|mono\b|new tecumseth|alliston|beeton|tottenham"
+    r"|essa\b|angus|adjala|tosorontio|everett|new lowell|clearview|springwater|midhurst|minesing|oro-medonte|cookstown|gilford|churchill|belle ewart|lefroy|stroud|thornton|egbert|midland"  # Simcoe
+    r"|kawartha|lindsay|omemee|woodville|janetville|reaboro|bethany|little britain|pontypool|cavan|millbrook|ennismore|port hope|cobourg"  # Kawartha Lakes, Peterborough, Northumberland
+    r"|lincoln|kingston|comber"  # elsewhere in Ontario
+    r"|newfane|olcott|burt\b|appleton|hartland|lockport",  # New York, across the lake
+    re.I,
+)
 
-# Overture's primary category -> our ICP (suppliers and waterproofers left out)
+# Overture category -> our ICP: taken whatever the name.
 PRIMARY = {"plumbing": "plumber", "hvac_service": "hvac", "roofing": "roofer"}
+# Categories where the name decides: general contractors and home services, uncategorized places,
+# and neighbours that also hold trades businesses (a fireplace shop that's really "Heating & Air",
+# an eavestrougher, the many roofers and plumbers filed as building supply stores).
+BY_NAME = {
+    None, "contractor", "home_service", "building_or_construction_service", "handyman", "professional_service",
+    "corporate_or_business_office", "b2b_service", "commercial_industrial", "shopping", "home_improvement_store",
+    "building_supply_store",
+    "gutter_service", "siding", "ceiling_service", "chimney_sweep", "masonry_concrete", "electrician",
+    "appliance_repair_service", "fireplace_service", "air_duct_cleaning_service", "commercial_refrigeration",
+    "bathroom_remodeling", "damage_restoration", "fire_and_water_damage_restoration", "landscaping",
+    "engineering_service", "home_cleaning", "cleaning_service", "waterproofing", "septic_service",
+}
+# The trade a name says, first match wins.
+TRADES = [
+    ("plumber", re.compile(r"plumb|\bdrains?\b|rooter|\bsewers?\b|water heater", re.I)),
+    ("hvac", re.compile(r"hvac|heating|furnace|air ?condition|cooling|\bair (systems?|comfort)\b|mechanical|hydronic|boiler", re.I)),
+    ("roofer", re.compile(r"\broof(s|ing|ers?)?\b|eavestrough|\beaves\b|\bgutters?\b|downspout", re.I)),
+]
+# Eavestroughers often go by what else they do ("... Siding & Aluminum"): enough inside gutter_service.
+GUTTER_CO = re.compile(r"siding|alumin(i)?um|sheet metal", re.I)
+NAME_HINT = r"(?i)plumb|drain|rooter|sewer|water heater|hvac|heating|furnace|air ?condition|cooling|air system|air comfort|mechanical|hydronic|boiler|roof|eaves|gutter|downspout"
+# Not a trades business, whatever the category.
+NOT_ICP = re.compile(r"suppl(y|ies)|wholesale|distribut|warehouse|showroom|\bmart\b|\bstores?\b|\bparts\b|rental|window|carpet|\bducts?\b|chimney|fireplace|security|engineer|consult|design|union|associat|institute|realt|career|school|college", re.I)
+# Waterproofers and cleaners are out too, unless they also do plumbing or drains.
+SIDELINE = re.compile(r"waterproof|basement|foundation|clean", re.I)
+PLUMBING = re.compile(r"plumb|drain|sewer|rooter", re.I)
+
+# Websites that aren't the business's own: social, directories, link shorteners, manufacturers' dealer pages.
+NOT_OWN_SITE = re.compile(
+    r"(^|\.)(facebook\.com|instagram\.com|linkedin\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|pinterest\.c(a|om)"
+    r"|wa\.me|g\.co|g\.page|goo\.gl|share\.google|google\.c(a|om)|yelp\.c(a|om)|yp\.ca|yellowpages\.ca|canpages\.ca|411\.ca"
+    r"|n49\.com|homestars\.com|houzz\.c(a|om)|bbb\.org|trustedpros\.ca|homeadvisor\.com|thumbtack\.com|kijiji\.ca|linktr\.ee|lnk\.bio"
+    r"|lennox(dealer|pros)?\.com|gentek\.ca|goodmanmfg\.com|carrier\.c(a|om)|trane\.com)$",
+    re.I,
+)
 
 
 def latest_release() -> str:
@@ -28,47 +84,110 @@ def latest_release() -> str:
     return sorted(re.findall(r"release/([^<]+)/", xml))[-1]
 
 
+def host(url: str) -> str:
+    if not url:
+        return ""
+    try:
+        return (urlparse(url if re.match(r"(?i)^https?://", url) else "https://" + url).hostname or "").removeprefix("www.").lower()
+    except ValueError:
+        return ""
+
+
+def own_site(url: str) -> str:
+    h = host(url)
+    return "" if not h or (NOT_OWN_SITE.search(h) and not h.startswith("sites.google.")) else url
+
+
+def digits(phone: str) -> str:
+    d = re.sub(r"\D", "", phone or "")
+    return d[1:] if len(d) == 11 and d.startswith("1") else d
+
+
+def clean_city(city: str) -> str:
+    """The email says "a {city} homeowner": "AJAX, ON" -> "Ajax"."""
+    c = re.split(r"\s*,", city or "")[0].strip(" .")
+    if not c or c.upper() == "GTA":
+        return "GTA"
+    return c.title() if c.islower() or c.isupper() else c
+
+
+def icp(name: str, primary: str, alternates: list) -> str | None:
+    if NOT_ICP.search(name) or (SIDELINE.search(name) and not PLUMBING.search(name)):
+        return None
+    cat = PRIMARY.get(primary or "") or next((PRIMARY[a] for a in alternates or [] if a in PRIMARY), None)
+    if cat or primary not in BY_NAME:
+        return cat
+    if primary == "gutter_service" and GUTTER_CO.search(name):
+        return "roofer"
+    return next((c for c, rx in TRADES if rx.search(name)), None)
+
+
 def main():
     rel = latest_release()
     print(f"Overture release {rel}")
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2';")
+    cats = ", ".join(f"'{c}'" for c in [*PRIMARY, *BY_NAME] if c)
     rows = con.execute(
         f"""
-        SELECT names.primary, basic_category, taxonomy.primary, array_to_string(taxonomy.alternates, ' '),
-               websites[1], emails[1], phones[1], addresses[1].locality, operating_status, confidence
+        SELECT names.primary, taxonomy.primary, taxonomy.alternates, websites[1], phones[1],
+               addresses[1].locality, addresses[1].region, operating_status, confidence
         FROM read_parquet('s3://overturemaps-us-west-2/release/{rel}/theme=places/type=place/*', hive_partitioning=1)
         WHERE bbox.xmin BETWEEN {XMIN} AND {XMAX} AND bbox.ymin BETWEEN {YMIN} AND {YMAX}
-          AND regexp_matches(coalesce(basic_category,'') || ' ' || coalesce(taxonomy.primary,'') || ' ' ||
-                             coalesce(array_to_string(taxonomy.alternates,' '),''), '(?i)plumb|drain|sewer|hvac|heating|air_condition|furnace|roof')
+          AND (taxonomy.primary IN ({cats}) OR list_has_any(taxonomy.alternates, [{", ".join(f"'{c}'" for c in PRIMARY)}])
+               OR regexp_matches(coalesce(names.primary, ''), '{NAME_HINT}'))
         """
     ).fetchall()
 
     if "--categories" in sys.argv:
-        from collections import Counter
-        print(Counter(r[2] for r in rows).most_common(40))
+        taken = Counter(r[1] for r in rows if r[0] and icp(r[0], r[1], r[2]))
+        print("Taken, by Overture category:", taken.most_common())
+        other = Counter(r[1] for r in rows if r[0] and r[1] not in PRIMARY and r[1] not in BY_NAME)
+        print("Trade-sounding names in categories not looked at:", other.most_common(40))
         return
 
-    out = []
-    for name, basic, primary, alts, web, email, phone, city, status, conf in rows:
-        if not name or (status and status != "open") or (city and NOT_GTA.search(city)):
+    found = []
+    for name, primary, alts, web, phone, city, region, status, conf in rows:
+        if not name or (status and status != "open") or (region and region not in ("CA-ON", "ON")):
             continue
-        if not (web or email or phone):
+        if city and NOT_GTA.search(city):
             continue
-        cat = PRIMARY.get(primary or "")
-        if not cat or (conf or 0) < 0.5:
-            continue
-        out.append({"name": name, "category": cat, "website": web or "", "email": email or "",
-                    "phone": phone or "", "city": city or "GTA"})
+        cat = icp(name, primary, alts)
+        web = own_site(web or "")
+        if cat and (web or phone):
+            found.append(({"name": name, "category": cat, "website": web, "email": "", "phone": phone or "",
+                           "city": clean_city(city)}, conf or 0))
+    found.sort(key=lambda x: -x[1])  # surest first: find-leads checks places in file order
+
+    # Keep the rows already in the file (find-leads has checked some) except any outside the GTA,
+    # then add the places that are new (not sharing a website or phone with a row we have).
+    old = []
+    if os.path.exists(OUT):
+        with open(OUT, newline="", encoding="utf8") as f:
+            old = list(csv.DictReader(f))
+    out, keys = [], set()
+
+    def add(r: dict, new: bool) -> bool:
+        k = {x for x in (host(r["website"]), digits(r["phone"])) if x}
+        if not k or (new and k & keys):
+            return False
+        keys.update(k)
+        out.append(r)
+        return True
+
+    kept = sum(
+        add({**r, "email": "", "website": own_site(r["website"]), "city": clean_city(r["city"])}, False)
+        for r in old if not NOT_GTA.search(r["city"])
+    )
+    added = [r for r, _ in found if add(r, True)]
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", newline="", encoding="utf8") as f:
-        w = csv.DictWriter(f, fieldnames=["name", "category", "website", "email", "phone", "city"])
+        w = csv.DictWriter(f, fieldnames=COLS, lineterminator="\n")
         w.writeheader()
         w.writerows(out)
-    from collections import Counter
-    print(f"{len(out)} businesses -> {OUT}")
-    print(Counter(r["category"] for r in out), "| with website:", sum(1 for r in out if r["website"]))
+    print(f"{kept} of {len(old)} existing rows kept, {len(added)} new places added -> {OUT}")
+    print("New:", Counter(r["category"] for r in added), "| with website:", sum(1 for r in added if r["website"]))
 
 
 if __name__ == "__main__":
