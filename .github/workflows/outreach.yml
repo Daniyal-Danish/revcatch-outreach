@@ -2,10 +2,13 @@ name: Daily outreach
 
 on:
   schedule:
-    # Mon–Thu. GitHub uses UTC, which shifts with daylight saving, so run at both
-    # 11:45 and 12:45 UTC; daily.ts sends only once a day, never before 7 am Toronto time.
-    - cron: "45 11 * * 1-4"
-    - cron: "45 12 * * 1-4"
+    # Mon–Thu at :45 past each hour from 11:45 to 16:45 UTC = 6:45–11:45 am Toronto in winter
+    # (7:45 am – 12:45 pm in summer). GitHub sometimes skips scheduled runs, so there are several
+    # tries a day: the first one after 7 am sends, the later ones see "already ran today".
+    # The 11 am run checks that emails went out today and fails (GitHub emails you) if not.
+    - cron: "45 11-16 * * 1-4"
+    # One-off check that GitHub's scheduler runs this workflow (Wed Dec 9, 8:45 pm Toronto).
+    - cron: "45 1 10 12 *"
   workflow_dispatch:
     inputs:
       dry:
@@ -44,16 +47,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Git identity
+        run: |
+          git config user.name "outreach-bot"
+          git config user.email "outreach-bot@users.noreply.github.com"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
-
-      - run: |
-          git config user.name "outreach-bot"
-          git config user.email "outreach-bot@users.noreply.github.com"
+      # npm's registry occasionally hiccups: try a few times before giving up.
+      - name: Install
+        run: npm ci || (sleep 30 && npm ci) || (sleep 90 && npm ci)
 
       - name: Self-test (Gmail sign-in, inbox read, email to yourself)
         if: ${{ inputs.self_test }}
@@ -61,24 +67,35 @@ jobs:
           npx tsx scripts/outreach/check-replies.ts
           npx tsx scripts/outreach/send.ts --send --test "$OUTREACH_SMTP_USER"
 
+      # The log is written outside the repo while running (daily.ts may resync the repo)
+      # and added to data/send-log.txt by the Save step.
       - name: Run daily outreach
         if: ${{ !inputs.self_test }}
         run: |
           ARGS=""
           if [ "${{ inputs.dry }}" = "true" ]; then ARGS="$ARGS --dry"; fi
           if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
-          echo "===== $(date) =====" >> scripts/outreach/data/send-log.txt
-          npx tsx scripts/outreach/daily.ts $ARGS 2>&1 | tee -a scripts/outreach/data/send-log.txt
+          npx tsx scripts/outreach/daily.ts $ARGS 2>&1 | tee "$RUNNER_TEMP/run.log"
           exit ${PIPESTATUS[0]}
 
-      # Always save lead/send history, even if sending failed part-way,
-      # so the next run never emails anyone twice.
+      # Always save lead/send history, even if sending failed part-way, so the next run never
+      # emails anyone twice. Retries if the PC backup pushed at the same moment.
       - name: Save data
         if: always()
         run: |
-          git config user.name "outreach-bot"
-          git config user.email "outreach-bot@users.noreply.github.com"
+          { echo; echo "===== $(date) ($GITHUB_EVENT_NAME) ====="; cat "$RUNNER_TEMP/run.log" 2>/dev/null; } >> scripts/outreach/data/send-log.txt
           git add scripts/outreach/data
-          git diff --cached --quiet || git commit -m "Outreach data $(date +%F_%H%M)"
-          git pull --rebase --quiet || true
-          git push
+          git diff --cached --quiet || git commit -q -m "Outreach data $(date +%F_%H%M)"
+          for i in 1 2 3 4 5; do
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 10))
+            if ! git pull -q --rebase origin main; then
+              if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then git rebase --abort; break; fi
+            fi
+          done
+          # Couldn't combine with GitHub's copy: park this run's data on its own branch so no
+          # send history is lost, and fail so GitHub emails you.
+          BRANCH="outreach-data-rescue-$(date +%F-%H%M)"
+          git push -q origin "HEAD:refs/heads/$BRANCH"
+          echo "::error title=Outreach data not saved::This run's data is on branch $BRANCH. Ask Claude to merge it into main."
+          exit 1
