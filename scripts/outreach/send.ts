@@ -95,10 +95,16 @@ async function main() {
   // --test you@x.com: send the first queued lead's email to yourself; nothing is logged or marked sent.
   const testTo = arg("test");
   if (testTo && testTo !== "true") {
-    const { subject, text, html } = render(tpl, queue[0]);
-    if (!transport) return console.log(`DRY RUN: would send test of "${subject}" to ${testTo}. Add --send.`);
-    await transport.sendMail({ from: `"${env("OUTREACH_FROM_NAME")}" <${user}>`, to: testTo, subject, text, html });
-    return console.log(`Test sent to ${testTo} (rendered for ${queue[0].business})`);
+    // --test-count N: N test emails, each rendered for a different upcoming lead.
+    const n = Math.min(Number(arg("test-count", "1")), queue.length);
+    for (let i = 0; i < n; i++) {
+      const { subject, text, html } = render(tpl, queue[i]);
+      if (!transport) { console.log(`DRY RUN: would send test of "${subject}" to ${testTo}. Add --send.`); continue; }
+      await transport.sendMail({ from: `"${env("OUTREACH_FROM_NAME")}" <${user}>`, to: testTo, subject, text, html });
+      console.log(`[${i + 1}/${n}] test sent to ${testTo} (rendered for ${queue[i].business})`);
+      if (i < n - 1) await sleep(minGap + Math.random() * (maxGap - minGap));
+    }
+    return;
   }
   console.log(`${live ? "SENDING" : "DRY RUN"}: ${queue.length} emails\n`);
 

@@ -15,7 +15,8 @@ import { LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, SENT_FILE, SUPPR
 
 export const STOP = /\b(stop|unsubscribe|remove me|take me off|opt.?out|not interested|no thanks|no thank you|(don'?t|do not) (email|contact|message))\b/i;
 const AUTO = /^(auto(matic)?[ -]?reply|out of (the )?office|away from|autoreply|vacation)/i;
-const FREE_MAIL = /^(gmail|yahoo|hotmail|outlook|live|icloud|aol|rogers|bell|sympatico|cogeco|bellnet|msn)\./i;
+const AUTO_BODY = /(has been received|we have received your|we('| ha)ve received your|thank you for (contacting|reaching out to) us|ticket (number|#|id)|reference (number|#|no)|this is an automated|do not reply to this|auto-?generated|will (get back|respond) to you (shortly|within|as soon))/i;
+const FREE_MAIL =/^(gmail|yahoo|hotmail|outlook|live|icloud|aol|rogers|bell|sympatico|cogeco|bellnet|msn)\./i;
 
 // Keep only what the person wrote, not the quoted original email.
 // Our own template text, in case a mail app quotes it without ">" markers.
@@ -76,6 +77,8 @@ export async function checkReplies({ quiet = false } = {}) {
       if (AUTO.test(subject) || mail.headers.get("auto-submitted")?.toString().startsWith("auto-")) continue;
 
       const words = ownWords(body);
+      // Ticket systems / helpdesks: "your request has been received", "reference number", etc.
+      if (AUTO_BODY.test(words)) continue;
       const prev = updates.get(lead);
       if (STOP.test(words) || STOP.test(subject)) updates.set(lead, { status: "unsubscribed", note: words.slice(0, 140) });
       else if (prev?.status !== "unsubscribed") updates.set(lead, { status: "replied", note: words.slice(0, 140) });
