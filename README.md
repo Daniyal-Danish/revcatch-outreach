@@ -13,7 +13,7 @@ At 11 am a cloud run checks that emails went out and that leads aren't running l
 
 ## What a daily run does (`scripts/outreach/daily.ts`)
 
-1. Skips weekends, Fridays, Ontario holidays and Dec 22 – Jan 2. Sends only between 7 and 11 am, and never after noon.
+1. Skips weekends, Fridays, Ontario holidays and Dec 24 – Jan 1. Sends only between 7 and 11 am, and never after noon.
 2. Reads the inbox (last 30 days, 4 minutes at most). "Stop" replies and bounces go on the do-not-email list; other replies are marked `replied`.
 3. Picks today's volume (10 → 25 → 35 → 50 a day). It moves up only while bounces and stop replies stay low and Gmail isn't pushing back. If Gmail pushes back, it rests a day and steps down.
 4. Sends, 45–120 seconds apart.

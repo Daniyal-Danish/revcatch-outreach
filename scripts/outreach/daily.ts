@@ -3,7 +3,7 @@
  * (GitHub sometimes skips a scheduled run) and the PC backup (pc-run.mjs) at 8:30 am.
  * The first run that gets going sends; the others see that today is taken.
  *
- *   1. Skips weekends, Fridays, Ontario holidays and Dec 22 – Jan 2.
+ *   1. Skips weekends, Fridays, Ontario holidays and Dec 24 – Jan 1.
  *   2. Sends only between 7 and 11 am. The cloud's 11 am run instead checks that emails went
  *      out today and that leads aren't running out, and fails (GitHub emails you) if not.
  *   3. Takes the day on GitHub (data/ramp.json) before sending, so two runs never both send.
@@ -102,7 +102,7 @@ function badDay(d: Date): string | null {
   const day = d.getDay(), m = d.getMonth(), date = d.getDate(), y = d.getFullYear();
   if (day === 0 || day === 6) return "weekend";
   if (day === 5) return "Friday";
-  if ((m === 11 && date >= 22) || (m === 0 && date <= 2)) return "holiday season";
+  if ((m === 11 && date >= 24) || (m === 0 && date === 1)) return "holiday season";
   const victoria = new Date(y, 4, 24); victoria.setDate(24 - ((victoria.getDay() + 6) % 7)); // Monday on/before May 24
   const holidays: Record<string, string> = {
     [`${y}-07-01`]: "Canada Day",
