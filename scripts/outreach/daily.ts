@@ -39,7 +39,8 @@ const DISPOSABLE = RUNNER !== "local";
 export const LEVELS = [10, 25, 35, 50];
 const MIN_DAYS = [4, 5, 5]; // sending days at a level before it can move up
 const MIN_SAMPLE = 20; // emails at a level before its numbers mean anything
-const GOOD = { bounce: 0.03, stop: 0.05 };
+// Bounces above BAD step down first, so 7.5% only applies to the first step up (10 -> 25).
+const GOOD = { bounce: 0.075, stop: 0.05 };
 const BAD = { bounce: 0.05, stop: 0.08 };
 export const RAMP_FILE = path.join(DATA_DIR, "ramp.json");
 
