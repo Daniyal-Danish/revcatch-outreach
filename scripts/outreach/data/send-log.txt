@@ -140,3 +140,36 @@ SENDING: 10 emails
 [8/10] sent -> info@asbuiltcomfortcare.com
 [9/10] sent -> info@brooksheatingandair.ca
 [10/10] sent -> office.idealairinc@gmail.com
+
+===== Wed Dec 16 08:20:14 EST 2026 (workflow_dispatch) =====
+Daily outreach 12/16/2026, 7:46:09 AM [cloud]
+Inbox check: 0 new replies, 0 unsubscribed, 0 bounced.
+
+Stepping UP to 25/day (40 sent at this level, 2.5% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 25 emails
+
+[1/25] sent -> support@ultrabuiltinsystems.com
+[2/25] sent -> contact@turfsmart.ca
+[3/25] sent -> info@airtrackhvac.com
+[4/25] sent -> info@priorityaircomfort.ca
+[5/25] sent -> idealhcsolutions@gmail.com
+[6/25] sent -> service@tandemair.com
+[7/25] sent -> info@klimatrol.com
+[8/25] sent -> info@ontimehvacsolutions.ca
+[9/25] sent -> info@kandkheating.ca
+[10/25] sent -> info@bossmechanical.ca
+[11/25] sent -> michaelreynolds05@hotmail.com
+[12/25] sent -> contactus@a1air.ca
+[13/25] sent -> general@mdlsoln.com
+[14/25] sent -> info@airplustesting.ca
+[15/25] sent -> dennis@megaair.com
+[16/25] sent -> info@demandairsystems.com
+[17/25] sent -> sales@applewoodac.com
+[18/25] sent -> ali@sedighi.ca
+[19/25] sent -> service@kaiserclimate.com
+[20/25] sent -> info@tamasmech.com
+[21/25] sent -> info@air-flow.ca
+[22/25] sent -> info@dolphinhvacservice.ca
+[23/25] sent -> zebiheatingandcooling@gmail.com
+[24/25] sent -> info@quickfast.ca
+[25/25] sent -> sales@mhchomecomfort.com
