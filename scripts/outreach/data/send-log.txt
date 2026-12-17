@@ -173,3 +173,36 @@ SENDING: 25 emails
 [23/25] sent -> zebiheatingandcooling@gmail.com
 [24/25] sent -> info@quickfast.ca
 [25/25] sent -> sales@mhchomecomfort.com
+
+===== Thu Dec 17 08:17:33 EST 2026 (workflow_dispatch) =====
+Daily outreach 12/17/2026, 7:45:33 AM [cloud]
+Inbox check: 0 new replies, 0 unsubscribed, 0 bounced.
+
+Staying at 25/day: day 2 of at least 5 at this level (25 sent at this level, 0.0% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 25 emails
+
+[1/25] sent -> info@convertibleair.com
+[2/25] sent -> info@climateworks.ca
+[3/25] sent -> info@unxt.ca
+[4/25] sent -> info@greenheatingandair.ca
+[5/25] sent -> airmaxxgta@gmail.com
+[6/25] sent -> service@theboilershoppe.ca
+[7/25] sent -> webmaster@electroluxservicecentre.ca
+[8/25] sent -> info@avishvac.com
+[9/25] sent -> info@furnaceacexperts.ca
+[10/25] sent -> admin@cosmopolitanmechanical.com
+[11/25] sent -> tropical@tropicalheatingandair.ca
+[12/25] sent -> info@fourseasonsac.ca
+[13/25] sent -> peel@aireone.com
+[14/25] sent -> nakramy@encore21.net
+[15/25] sent -> info@gencoelectric.com
+[16/25] sent -> customerservice@hydronicsystems.ca
+[17/25] sent -> mail@exactaircontrol.com
+[18/25] sent -> sales@flexmaster.com
+[19/25] sent -> info@igmanair.com
+[20/25] sent -> info@superiorhvacservice.ca
+[21/25] sent -> info@lghomecomfort.ca
+[22/25] sent -> info@supersavingservices.com
+[23/25] sent -> contact@jmelvinassociates.com
+[24/25] sent -> info@belcomfort.com
+[25/25] sent -> info@kwenergyhomeservices.com
