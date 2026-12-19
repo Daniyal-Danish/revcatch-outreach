@@ -5,7 +5,7 @@ for a mailbox's region, which find-leads.ts then uses:
 
     pip install duckdb
     python scripts/outreach/overture.py                     # GTA: adds new places, keeps the rows already there
-    python scripts/outreach/overture.py --mailbox ontario   # the 5 Ontario mailboxes outside the GTA, in one pull
+    python scripts/outreach/overture.py --mailbox canada    # ontario (outside the GTA), bc, alberta, prairies and atlantic, in one pull
     python scripts/outreach/overture.py --mailbox us        # or uk, au
     python scripts/outreach/overture.py --categories        # GTA: what's taken, by Overture category
 
@@ -198,9 +198,12 @@ def main():
 # ---------- mailboxes outside the GTA ----------
 US_EAST = "CT DE DC FL GA ME MD MA MI NH NJ NY NC OH PA RI SC VT VA WV".split()
 AU_EAST = "NSW VIC QLD ACT TAS".split()
+# Province -> mailbox. Quebec is left out: emails and calls there would have to be in French.
+PROVINCES = {"ON": "ontario", "BC": "bc", "AB": "alberta", "MB": "prairies", "SK": "prairies",
+             "NS": "atlantic", "NB": "atlantic", "NL": "atlantic", "PE": "atlantic"}
 # name -> (bounding box xmin, xmax, ymin, ymax; country; regions kept, None = all)
 PULLS = {
-    "ontario": ((-95.2, -74.3, 41.6, 56.9), "CA", ["ON"]),
+    "canada": ((-139.1, -52.5, 41.6, 60.1), "CA", list(PROVINCES)),
     "us": ((-87.7, -66.9, 24.4, 47.5), "US", US_EAST),
     "uk": ((-8.7, 1.8, 49.8, 60.9), "GB", None),
     "au": ((138.5, 154.0, -43.7, -10.0), "AU", AU_EAST),
@@ -208,19 +211,11 @@ PULLS = {
 CAP = 6000  # places kept per mailbox, surest first: years of sending at 50 a day
 
 
-def ontario_mailbox(lon: float, lat: float, city: str) -> str | None:
-    """Which Ontario mailbox a place belongs to (None = GTA, which has its own pull)."""
-    if XMIN <= lon <= XMAX and YMIN <= lat <= YMAX and not NOT_GTA.search(city or ""):
-        return None
-    if lat >= 45.9 or (lat >= 45.3 and lon < -79.5):
-        return "northern"  # Sudbury, North Bay, Sault Ste. Marie, Thunder Bay, Timmins, Parry Sound
-    if lon > -77.6 and lat >= 44.85:
-        return "ottawa"  # Ottawa, Ottawa Valley, Cornwall
-    if lat < 43.42 and lon > -80.45:
-        return "hamilton"  # Hamilton, Niagara, Brantford, Haldimand-Norfolk
-    if lon < -80.0 and lat < 44.75:
-        return "southwest"  # Kitchener-Waterloo, Cambridge, Guelph, London, Windsor, Sarnia
-    return "eastern"  # Barrie, Muskoka, Peterborough, Kingston, Belleville, Brockville
+def canada_mailbox(region: str | None, lon: float, lat: float, city: str) -> str | None:
+    """Which mailbox a Canadian place belongs to (None = GTA, which has its own pull)."""
+    box = PROVINCES[region_code(region)]
+    in_gta = XMIN <= lon <= XMAX and YMIN <= lat <= YMAX and not NOT_GTA.search(city or "")
+    return None if box == "ontario" and in_gta else box
 
 
 def region_code(region: str | None) -> str:
@@ -240,7 +235,7 @@ def pull_region(name: str):
                addresses[1].locality, addresses[1].region, operating_status, confidence,
                addresses[1].country, bbox.xmin, bbox.ymin
         FROM read_parquet('s3://overturemaps-us-west-2/release/{rel}/theme=places/type=place/*', hive_partitioning=1)
-        WHERE bbox.xmin BETWEEN {xmin} AND {xmax} AND bbox.ymin BETWEEN {ymin} AND {ymax}
+        WHERE addresses[1].country = '{country}' AND bbox.xmin BETWEEN {xmin} AND {xmax} AND bbox.ymin BETWEEN {ymin} AND {ymax}
           AND (taxonomy.primary IN ({cats}) OR list_has_any(taxonomy.alternates, [{", ".join(f"'{c}'" for c in PRIMARY)}])
                OR regexp_matches(coalesce(names.primary, ''), '{NAME_HINT}'))
         """
@@ -253,7 +248,7 @@ def pull_region(name: str):
             continue
         if regions and region_code(region) not in regions:
             continue
-        box = ontario_mailbox(lon, lat, city) if name == "ontario" else name
+        box = canada_mailbox(region, lon, lat, city) if name == "canada" else name
         if not box:
             continue
         cat = icp(name_, primary, alts)
@@ -291,6 +286,7 @@ def pull_region(name: str):
 
         kept = sum(add(r, False) for r in old)
         added = [r for r, _ in found if add(r, True)]
+        taken |= keys  # a company in two provinces stays in one list
         os.makedirs(os.path.dirname(out_file), exist_ok=True)
         with open(out_file, "w", newline="", encoding="utf8") as f:
             w = csv.DictWriter(f, fieldnames=COLS, lineterminator="\n")

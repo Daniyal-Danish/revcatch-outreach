@@ -26,7 +26,7 @@ on:
         type: boolean
         default: false
       mailbox:
-        description: "Which mailbox (gta, ottawa, us, ...; all = every one set up)"
+        description: "Which mailbox (gta, ontario, bc, us, ...; all = every one set up)"
         type: string
         default: "all"
   # Editing this file starts a preview run, so a broken file shows up (and GitHub emails you)

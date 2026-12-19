@@ -4,11 +4,11 @@ Cold email to plumbers, HVAC and roofing companies, from one Gmail account per r
 
 ## Mailboxes
 
-`scripts/outreach/mailboxes.json` lists them: GTA, Ottawa & Eastern Ontario, Hamilton & Niagara, Southwestern Ontario, Central & Eastern Ontario, Northern Ontario, US East Coast, United Kingdom, Australia (east coast). Each has its own leads, send history and daily volume: GTA's files are in `data/`, every other mailbox's in `data/<id>/`. A business is only ever in one mailbox's leads, and everyone's do-not-email list applies to all of them.
+`scripts/outreach/mailboxes.json` lists them: GTA (`gta`), the rest of Ontario (`ontario`), British Columbia (`bc`), Alberta (`alberta`), Manitoba & Saskatchewan (`prairies`), Atlantic Canada (`atlantic`), US East Coast (`us`), United Kingdom (`uk`), Australia (east coast, `au`). Quebec is left out: it would need French. Each has its own leads, send history and daily volume: GTA's files are in `data/`, every other mailbox's in `data/<id>/`. A business is only ever in one mailbox's leads, and everyone's do-not-email list applies to all of them.
 
 - **GTA** signs in with `OUTREACH_SMTP_USER` / `OUTREACH_SMTP_PASS`.
 - **Every other mailbox** signs in with its entry in the `OUTREACH_MAILBOXES` secret (and `.env`), one line of JSON:
-  `{"ottawa":{"email":"...","pass":"<App Password>"},"us":{...}}`. A mailbox starts sending the first weekday after its entry is added; one with no entry is skipped.
+  `{"ontario":{"email":"...","pass":"<App Password>"},"us":{...}}`. A mailbox starts sending the first weekday after its entry is added; one with no entry is skipped.
 - New mailboxes start at 5 a day to warm up.
 - UK and Australia: only businesses whose website shows they're incorporated (Ltd, LLP, plc, Pty Ltd) are emailed, since sole traders count as individuals under those countries' email rules (leads marked `not_company`).
 
@@ -66,8 +66,8 @@ Paths for GTA; other mailboxes have the same files in `data/<id>/` (and `overtur
 npm install
 npm run preview      # dry run, ignores day/time rules (needs a .env with the OUTREACH_ vars)
 npx tsx scripts/outreach/daily.ts --check   # the 11 am check, now
-$env:OUTREACH_MAILBOX="ottawa"; npm run preview   # another mailbox (PowerShell)
-python scripts/outreach/overture.py --mailbox ontario   # refresh map data: ontario (5 mailboxes), us, uk, au; none = GTA
+$env:OUTREACH_MAILBOX="bc"; npm run preview   # another mailbox (PowerShell)
+python scripts/outreach/overture.py --mailbox canada   # refresh map data: canada (all provinces but Quebec), us, uk, au; none = GTA
 ```
 
 Pull before running anything locally: the runs commit new data every day.

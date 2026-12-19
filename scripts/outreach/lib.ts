@@ -40,7 +40,7 @@ export function loadEnv() {
   if (fs.existsSync(p)) process.loadEnvFile(p);
   if (MAILBOX.id === "gta") return;
   // Other mailboxes sign in with their entry in OUTREACH_MAILBOXES:
-  //   {"ottawa": {"email": "...", "pass": "<App Password>"}, ...}
+  //   {"bc": {"email": "...", "pass": "<App Password>"}, ...}
   // Never fall back to GTA's account.
   let all: Record<string, { email?: string; pass?: string }> = {};
   try { all = JSON.parse(process.env.OUTREACH_MAILBOXES || "{}"); } catch { console.log("OUTREACH_MAILBOXES isn't valid JSON."); }

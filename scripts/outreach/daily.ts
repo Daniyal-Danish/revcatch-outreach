@@ -20,7 +20,7 @@
  *   npx tsx scripts/outreach/daily.ts --dry      # preview only
  *   npx tsx scripts/outreach/daily.ts --dry --force   # ignore day/time rules (testing)
  *   npx tsx scripts/outreach/daily.ts --check    # the 11 am check, now
- * Another mailbox: set OUTREACH_MAILBOX=ottawa (PowerShell: $env:OUTREACH_MAILBOX="ottawa").
+ * Another mailbox: set OUTREACH_MAILBOX=bc (PowerShell: $env:OUTREACH_MAILBOX="bc").
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -156,6 +156,8 @@ export function holidays(y: number, country: Country): Record<string, string> {
     [nthMonday(y, 7, 1)]: "Civic Holiday",
     [nthMonday(y, 8, 1)]: "Labour Day",
     [nthMonday(y, 9, 2)]: "Thanksgiving",
+    // Holidays in most provinces, but not in Ontario.
+    ...(MAILBOX.tz === "America/Toronto" ? {} : { [`${y}-09-30`]: "Truth and Reconciliation Day", [`${y}-11-11`]: "Remembrance Day" }),
   };
 }
 
