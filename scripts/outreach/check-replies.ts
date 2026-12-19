@@ -16,7 +16,7 @@ import { LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, SENT_FILE, SUPPR
 export const STOP = /\b(stop|unsubscribe|remove me|take me off|opt.?out|not interested|no thanks|no thank you|(don'?t|do not) (email|contact|message))\b/i;
 const AUTO = /^(auto(matic)?[ -]?reply|out of (the )?office|away from|autoreply|vacation)/i;
 const AUTO_BODY = /(has been received|we have received your|we('| ha)ve received your|thank you for (contacting|reaching out to) us|ticket (number|#|id)|reference (number|#|no)|this is an automated|do not reply to this|auto-?generated|will (get back|respond) to you (shortly|within|as soon))/i;
-const FREE_MAIL =/^(gmail|yahoo|hotmail|outlook|live|icloud|aol|rogers|bell|sympatico|cogeco|bellnet|msn)\./i;
+const FREE_MAIL =/^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|aol|rogers|bell|sympatico|cogeco|bellnet|msn|comcast|verizon|att|btinternet|sky|virginmedia|talktalk|bigpond|optusnet|iinet|tpg)\./i;
 
 // Keep only what the person wrote, not the quoted original email.
 // Our own template text, in case a mail app quotes it without ">" markers.

@@ -2,15 +2,15 @@ name: Daily outreach
 
 on:
   schedule:
-    # Mon–Thu. UTC times: :45 past 11–16 and :15 past 13–16 = 6:45–11:45 am Toronto in winter
-    # (7:45 am – 12:45 pm in summer). GitHub's scheduler skips many runs (in Dec 2026 it skipped
-    # every one for this repo), hence the many tries and the outside trigger below. The first try
-    # after 7 am sends; later tries stop in seconds. The 11 am tries check that emails went out
-    # and fail (GitHub emails you) if not.
-    - cron: "45 11-16 * * 1-4"
-    - cron: "15 13-16 * * 1-4"
+    # Every hour: the mailboxes are in different time zones (Australia's Monday 7 am is Sunday
+    # afternoon in Toronto). The gate starts each mailbox in its own 7–11 am, Mon–Thu; every
+    # other try stops in seconds. GitHub's scheduler skips many runs (in Dec 2026 it skipped
+    # every one for this repo), hence the outside trigger below. The 11:30+ tries check that
+    # emails went out and fail (GitHub emails you) if not.
+    - cron: "45 * * * *"
+    - cron: "15 * * * *"
   # The Run workflow button, and the outside trigger (cron-job.org, see README), which sends
-  # dry=false at 7:45, 8:45, 9:45, 10:45 and 11:45 am Toronto, Mon–Thu.
+  # dry=false at :45 past every hour.
   workflow_dispatch:
     inputs:
       dry:
@@ -25,6 +25,10 @@ on:
         description: "Send test email to myself (checks Gmail sign-in; no prospects emailed)"
         type: boolean
         default: false
+      mailbox:
+        description: "Which mailbox (gta, ottawa, us, ...; all = every one set up)"
+        type: string
+        default: "all"
   # Editing this file starts a preview run, so a broken file shows up (and GitHub emails you)
   # right away instead of on the next send day.
   push:
@@ -34,47 +38,47 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: outreach
-  cancel-in-progress: false
-
 jobs:
-  # Most tries find today already taken, or fall outside 7–11 am: they stop here in seconds,
-  # before anything is installed, and leave no commit. Previews, forced runs, self-tests and
-  # the 11 am check always go on. If this check itself breaks, the run goes on too.
+  # Picks the mailboxes to run (scripts/outreach/gate.mjs): those set up and in their own
+  # 7–11 am with today not yet taken, or at 11:30 for the check. Most tries pick none and stop
+  # here in seconds, before anything is installed, and leave no commit. Previews, forced runs
+  # and self-tests take every mailbox that is set up (or the one named).
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      go: ${{ steps.check.outputs.go }}
+      list: ${{ steps.check.outputs.list }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/outreach
       - id: check
         env:
-          TZ: America/Toronto
           MANUAL: ${{ github.event_name == 'push' || inputs.dry || inputs.force || inputs.self_test }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          hour=$(date +%-H); today=$(date +%F); go=true; why=""
-          if [ "$MANUAL" != "true" ]; then
-            if [ "$hour" -lt 7 ] || [ "$hour" -ge 12 ]; then
-              go=false; why="it's $(date '+%a %-I:%M %p') in Toronto, outside 7-11 am"
-            elif [ "$hour" -lt 11 ] && curl -sf --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
-                -H "Accept: application/vnd.github.raw+json" \
-                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/outreach/data/ramp.json?ref=main" \
-                | grep -Eq "\"lastRun\": *\"$today\""; then
-              go=false; why="today is already taken by an earlier run"
-            fi
-          fi
-          if [ "$go" = "true" ]; then echo "Going ahead."; else echo "Nothing to do: $why."; fi
-          echo "go=$go" >> "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.mailbox }}
+          GTA_PASS: ${{ secrets.OUTREACH_SMTP_PASS }}
+          OUTREACH_MAILBOXES: ${{ secrets.OUTREACH_MAILBOXES }}
+        run: node scripts/outreach/gate.mjs
 
+  # One job per mailbox, side by side. Each sends from its own Gmail account to its own leads,
+  # in its own time zone, and saves its own files (data/ for GTA, data/<id>/ for the others).
   run:
     needs: gate
-    if: ${{ !cancelled() && needs.gate.outputs.go != 'false' }}
+    if: ${{ !cancelled() && needs.gate.outputs.list != '' && needs.gate.outputs.list != '[]' }}
+    name: run (${{ matrix.mailbox }})
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.list) }}
+    concurrency:
+      group: outreach-${{ matrix.mailbox }}
+      cancel-in-progress: false
     env:
-      TZ: America/Toronto
+      TZ: ${{ matrix.tz }}
+      OUTREACH_MAILBOX: ${{ matrix.mailbox }}
+      OUTREACH_MAILBOXES: ${{ secrets.OUTREACH_MAILBOXES }}
       OUTREACH_SMTP_HOST: ${{ secrets.OUTREACH_SMTP_HOST }}
       OUTREACH_SMTP_PORT: ${{ secrets.OUTREACH_SMTP_PORT }}
       OUTREACH_SMTP_USER: ${{ secrets.OUTREACH_SMTP_USER }}
@@ -103,7 +107,7 @@ jobs:
         if: ${{ inputs.self_test }}
         run: |
           npx tsx scripts/outreach/check-replies.ts
-          npx tsx scripts/outreach/send.ts --send --test "$OUTREACH_SMTP_USER"
+          npx tsx scripts/outreach/send.ts --send --test self
 
       # The log is written outside the repo while running (daily.ts may resync the repo)
       # and added to data/send-log.txt by the Save step. A push (edit of this file) previews.
@@ -123,6 +127,7 @@ jobs:
         if: always()
         run: |
           DATA=scripts/outreach/data
+          if [ "$OUTREACH_MAILBOX" != "gta" ]; then DATA="$DATA/$OUTREACH_MAILBOX"; mkdir -p "$DATA"; fi
           if [ -z "$(git status --porcelain -- "$DATA")" ] && git fetch -q origin main \
              && git merge-base --is-ancestor HEAD FETCH_HEAD; then
             echo "No data changed: nothing to save."
@@ -130,7 +135,7 @@ jobs:
           fi
           { echo; echo "===== $(date) ($GITHUB_EVENT_NAME) ====="; cat "$RUNNER_TEMP/run.log" 2>/dev/null; } >> "$DATA/send-log.txt"
           git add "$DATA"
-          git diff --cached --quiet || git commit -q -m "Outreach data $(date +%F_%H%M)"
+          git diff --cached --quiet || git commit -q -m "Outreach data $OUTREACH_MAILBOX $(date +%F_%H%M)"
           for i in 1 2 3 4 5; do
             git push -q origin HEAD:main && exit 0
             sleep $((i * 10))
@@ -140,7 +145,7 @@ jobs:
           done
           # Couldn't combine with GitHub's copy: park this run's data on its own branch so no
           # send history is lost, and fail so GitHub emails you.
-          BRANCH="outreach-data-rescue-$(date +%F-%H%M)"
+          BRANCH="outreach-data-rescue-$OUTREACH_MAILBOX-$(date +%F-%H%M)"
           git push -q origin "HEAD:refs/heads/$BRANCH"
           echo "::error title=Outreach data not saved::This run's data is on branch $BRANCH. Ask Claude to merge it into main."
           exit 1

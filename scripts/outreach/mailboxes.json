@@ -1,0 +1,11 @@
+[
+  { "id": "gta", "label": "GTA", "tz": "America/Toronto", "country": "CA" },
+  { "id": "ottawa", "label": "Ottawa & Eastern Ontario", "tz": "America/Toronto", "country": "CA" },
+  { "id": "hamilton", "label": "Hamilton & Niagara", "tz": "America/Toronto", "country": "CA" },
+  { "id": "southwest", "label": "Southwestern Ontario", "tz": "America/Toronto", "country": "CA" },
+  { "id": "eastern", "label": "Central & Eastern Ontario", "tz": "America/Toronto", "country": "CA" },
+  { "id": "northern", "label": "Northern Ontario", "tz": "America/Toronto", "country": "CA" },
+  { "id": "us", "label": "US East Coast", "tz": "America/New_York", "country": "US" },
+  { "id": "uk", "label": "United Kingdom", "tz": "Europe/London", "country": "GB" },
+  { "id": "au", "label": "Australia (east coast)", "tz": "Australia/Sydney", "country": "AU" }
+]

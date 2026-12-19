@@ -1,5 +1,5 @@
 /**
- * Sends the template to leads in data/leads.csv over plain SMTP.
+ * Sends the template to one mailbox's leads (OUTREACH_MAILBOX, see lib.ts) over plain SMTP.
  * Dry run by default: prints what it would send. Add --send to really send.
  *
  *   npx tsx scripts/outreach/send.ts                 # preview
@@ -22,7 +22,7 @@ import path from "node:path";
 import nodemailer, { type SendMailOptions } from "nodemailer";
 import { checkReplies } from "./check-replies";
 import {
-  arg, BLOCK_FILE, ERROR_COLS, ERRORS_FILE, LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, SENT_FILE, sleep, writeCsv,
+  arg, BLOCK_FILE, ERROR_COLS, ERRORS_FILE, LEAD_COLS, LEADS_FILE, loadEnv, MAILBOX, readCsv, readSuppress, SENT_FILE, sleep, writeCsv,
   type Lead,
 } from "./lib";
 
@@ -45,9 +45,17 @@ const oneLine = (e: unknown) => String((e as Error)?.message ?? e).replace(/\s+/
 
 const TRADE: Record<string, string> = { plumber: "plumbing", hvac: "HVAC", roofer: "roofing" };
 // The urgent call each trade can't afford to miss.
-const HOOK: Record<string, string> = { plumber: "a burst pipe", hvac: "a dead furnace", roofer: "a roof leak" };
+// UK homes heat with boilers, Australian ones are about air conditioning.
+const HOOK: Record<string, string> = {
+  plumber: "a burst pipe", roofer: "a roof leak",
+  hvac: { GB: "a broken boiler", AU: "a broken air conditioner" }[MAILBOX.country as string] ?? "a dead furnace",
+};
 // "Mississauga homeowner"; region names like "Peel Region" or "GTA" fall back to plain "homeowner".
-const caller = (city: string) => (city && !/region|gta/i.test(city) ? `${city} homeowner` : "homeowner");
+// With its article: "an Etobicoke homeowner", "a Mississauga homeowner".
+const caller = (city: string) => {
+  const who = city && !/region|gta/i.test(city) ? `${city} homeowner` : "homeowner";
+  return `${/^[aeiou]/i.test(who) ? "an" : "a"} ${who}`;
+};
 
 function render(tpl: string, l: Lead) {
   const vars: Record<string, string> = {
@@ -198,9 +206,9 @@ async function main() {
     }
   }
 
-  // --test you@x.com: send the first queued lead's email to yourself; nothing is logged or marked sent.
+  // --test you@x.com (or --test self: this mailbox's own address): send the first queued lead's email to yourself; nothing is logged or marked sent.
   // --test-count N: N test emails, each rendered for a different upcoming lead.
-  const testTo = arg("test");
+  const testTo = arg("test") === "self" ? user : arg("test");
   if (testTo && testTo !== "true") {
     const n = Math.min(Number(arg("test-count", "1")), emails.length);
     for (let i = 0; i < n; i++) {

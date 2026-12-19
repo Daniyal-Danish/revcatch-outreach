@@ -1,10 +1,13 @@
 """
-Pulls GTA plumbers, HVAC and roofing businesses from Overture Maps (open data,
-free, no key) into data/overture-gta.csv, which find-leads.ts then uses.
+Pulls plumbers, HVAC and roofing businesses from Overture Maps (open data, free, no key)
+for a mailbox's region, which find-leads.ts then uses:
+  GTA -> data/overture-gta.csv; any other mailbox -> data/<id>/overture.csv.
 
     pip install duckdb
-    python scripts/outreach/overture.py                # latest release: adds new places, keeps the rows already there
-    python scripts/outreach/overture.py --categories   # what's taken, by Overture category
+    python scripts/outreach/overture.py                     # GTA: adds new places, keeps the rows already there
+    python scripts/outreach/overture.py --mailbox ontario   # the 5 Ontario mailboxes outside the GTA, in one pull
+    python scripts/outreach/overture.py --mailbox us        # or uk, au
+    python scripts/outreach/overture.py --categories        # GTA: what's taken, by Overture category
 
 Which places count:
   - Overture's trade categories (plumbing, HVAC, roofing), at any confidence: a weak
@@ -62,7 +65,7 @@ TRADES = [
 GUTTER_CO = re.compile(r"siding|alumin(i)?um|sheet metal", re.I)
 NAME_HINT = r"(?i)plumb|drain|rooter|sewer|water heater|hvac|heating|furnace|air ?condition|cooling|air system|air comfort|mechanical|hydronic|boiler|roof|eaves|gutter|downspout"
 # Not a trades business, whatever the category.
-NOT_ICP = re.compile(r"suppl(y|ies)|wholesale|distribut|warehouse|showroom|\bmart\b|\bstores?\b|\bparts\b|rental|window|carpet|\bducts?\b|chimney|fireplace|security|engineer|consult|design|union|associat|institute|realt|career|school|college", re.I)
+NOT_ICP = re.compile(r"funeral|undertak|cemetery|suppl(y|ies)|wholesale|distribut|warehouse|showroom|\bmart\b|\bstores?\b|\bparts\b|rental|window|carpet|\bducts?\b|chimney|fireplace|security|engineer|consult|design|union|associat|institute|realt|career|school|college", re.I)
 # Waterproofers and cleaners are out too, unless they also do plumbing or drains.
 SIDELINE = re.compile(r"waterproof|basement|foundation|clean", re.I)
 PLUMBING = re.compile(r"plumb|drain|sewer|rooter", re.I)
@@ -70,7 +73,9 @@ PLUMBING = re.compile(r"plumb|drain|sewer|rooter", re.I)
 # Websites that aren't the business's own: social, directories, link shorteners, manufacturers' dealer pages.
 NOT_OWN_SITE = re.compile(
     r"(^|\.)(facebook\.com|instagram\.com|linkedin\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|pinterest\.c(a|om)"
-    r"|wa\.me|g\.co|g\.page|goo\.gl|share\.google|google\.c(a|om)|yelp\.c(a|om)|yp\.ca|yellowpages\.ca|canpages\.ca|411\.ca"
+    r"|wa\.me|g\.co|g\.page|goo\.gl|share\.google|google\.[a-z.]+|yelp\.[a-z.]+|yp\.ca|yellowpages\.[a-z.]+|canpages\.ca|411\.ca"
+    r"|yell\.com|checkatrade\.com|mybuilder\.com|ratedpeople\.com|trustatrader\.com|hipages\.com\.au|oneflare\.com\.au|truelocal\.com\.au"
+    r"|angi\.com|angieslist\.com|nextdoor\.com|porch\.com|bark\.com|buildzoom\.com|houzz\.[a-z.]+"
     r"|n49\.com|homestars\.com|houzz\.c(a|om)|bbb\.org|trustedpros\.ca|homeadvisor\.com|thumbtack\.com|kijiji\.ca|linktr\.ee|lnk\.bio"
     r"|lennox(dealer|pros)?\.com|gentek\.ca|goodmanmfg\.com|carrier\.c(a|om)|trane\.com)$",
     re.I,
@@ -190,5 +195,112 @@ def main():
     print("New:", Counter(r["category"] for r in added), "| with website:", sum(1 for r in added if r["website"]))
 
 
+# ---------- mailboxes outside the GTA ----------
+US_EAST = "CT DE DC FL GA ME MD MA MI NH NJ NY NC OH PA RI SC VT VA WV".split()
+AU_EAST = "NSW VIC QLD ACT TAS".split()
+# name -> (bounding box xmin, xmax, ymin, ymax; country; regions kept, None = all)
+PULLS = {
+    "ontario": ((-95.2, -74.3, 41.6, 56.9), "CA", ["ON"]),
+    "us": ((-87.7, -66.9, 24.4, 47.5), "US", US_EAST),
+    "uk": ((-8.7, 1.8, 49.8, 60.9), "GB", None),
+    "au": ((138.5, 154.0, -43.7, -10.0), "AU", AU_EAST),
+}
+CAP = 6000  # places kept per mailbox, surest first: years of sending at 50 a day
+
+
+def ontario_mailbox(lon: float, lat: float, city: str) -> str | None:
+    """Which Ontario mailbox a place belongs to (None = GTA, which has its own pull)."""
+    if XMIN <= lon <= XMAX and YMIN <= lat <= YMAX and not NOT_GTA.search(city or ""):
+        return None
+    if lat >= 45.9 or (lat >= 45.3 and lon < -79.5):
+        return "northern"  # Sudbury, North Bay, Sault Ste. Marie, Thunder Bay, Timmins, Parry Sound
+    if lon > -77.6 and lat >= 44.85:
+        return "ottawa"  # Ottawa, Ottawa Valley, Cornwall
+    if lat < 43.42 and lon > -80.45:
+        return "hamilton"  # Hamilton, Niagara, Brantford, Haldimand-Norfolk
+    if lon < -80.0 and lat < 44.75:
+        return "southwest"  # Kitchener-Waterloo, Cambridge, Guelph, London, Windsor, Sarnia
+    return "eastern"  # Barrie, Muskoka, Peterborough, Kingston, Belleville, Brockville
+
+
+def region_code(region: str | None) -> str:
+    return (region or "").upper().split("-")[-1]
+
+
+def pull_region(name: str):
+    (xmin, xmax, ymin, ymax), country, regions = PULLS[name]
+    rel = latest_release()
+    print(f"Overture release {rel}: {name}")
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2';")
+    cats = ", ".join(f"'{c}'" for c in [*PRIMARY, *BY_NAME] if c)
+    rows = con.execute(
+        f"""
+        SELECT names.primary, taxonomy.primary, taxonomy.alternates, websites[1], phones[1],
+               addresses[1].locality, addresses[1].region, operating_status, confidence,
+               addresses[1].country, bbox.xmin, bbox.ymin
+        FROM read_parquet('s3://overturemaps-us-west-2/release/{rel}/theme=places/type=place/*', hive_partitioning=1)
+        WHERE bbox.xmin BETWEEN {xmin} AND {xmax} AND bbox.ymin BETWEEN {ymin} AND {ymax}
+          AND (taxonomy.primary IN ({cats}) OR list_has_any(taxonomy.alternates, [{", ".join(f"'{c}'" for c in PRIMARY)}])
+               OR regexp_matches(coalesce(names.primary, ''), '{NAME_HINT}'))
+        """
+    ).fetchall()
+    print(f"{len(rows)} candidate places")
+
+    by_box: dict[str, list] = {}
+    for name_, primary, alts, web, phone, city, region, status, conf, ctry, lon, lat in rows:
+        if not name_ or (status and status != "open") or (ctry and ctry.upper() != country):
+            continue
+        if regions and region_code(region) not in regions:
+            continue
+        box = ontario_mailbox(lon, lat, city) if name == "ontario" else name
+        if not box:
+            continue
+        cat = icp(name_, primary, alts)
+        web = own_site(web or "")
+        if cat and (web or phone):
+            by_box.setdefault(box, []).append(({"name": name_, "category": cat, "website": web, "email": "",
+                                                "phone": phone or "", "city": clean_city(city)}, conf or 0))
+
+    # Places already in another mailbox's list (GTA's included) stay there.
+    data = os.path.join(HERE, "data")
+    taken = set()
+    for root, _, files in os.walk(data):
+        for f in files:
+            if f.startswith("overture") and f.endswith(".csv") and os.path.basename(root) not in by_box:
+                with open(os.path.join(root, f), newline="", encoding="utf8") as fh:
+                    for r in csv.DictReader(fh):
+                        taken.update(x for x in (host(r["website"]), digits(r["phone"])) if x)
+
+    for box, found in sorted(by_box.items()):
+        found.sort(key=lambda x: -x[1])
+        out_file = os.path.join(data, box, "overture.csv")
+        old = []
+        if os.path.exists(out_file):
+            with open(out_file, newline="", encoding="utf8") as f:
+                old = list(csv.DictReader(f))
+        out, keys = [], set(taken)
+
+        def add(r: dict, new: bool) -> bool:
+            k = {x for x in (host(r["website"]), digits(r["phone"])) if x}
+            if not k or (new and k & keys) or len(out) >= CAP:
+                return False
+            keys.update(k)
+            out.append(r)
+            return True
+
+        kept = sum(add(r, False) for r in old)
+        added = [r for r, _ in found if add(r, True)]
+        os.makedirs(os.path.dirname(out_file), exist_ok=True)
+        with open(out_file, "w", newline="", encoding="utf8") as f:
+            w = csv.DictWriter(f, fieldnames=COLS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(out)
+        print(f"{box}: {kept} kept, {len(added)} added ({sum(1 for r in out if r['website'])} with a website) -> {out_file}")
+
+
 if __name__ == "__main__":
-    main()
+    if "--mailbox" in sys.argv and sys.argv[sys.argv.index("--mailbox") + 1] != "gta":
+        pull_region(sys.argv[sys.argv.index("--mailbox") + 1])
+    else:
+        main()

@@ -1,16 +1,18 @@
 /**
- * The daily outreach run. GitHub Actions starts it Mon–Thu at 7:45, 8:45, 9:45 and 10:45 am
- * (GitHub sometimes skips a scheduled run) and the PC backup (pc-run.mjs) at 8:30 am.
- * The first run that gets going sends; the others see that today is taken.
+ * The daily outreach run for one mailbox (OUTREACH_MAILBOX, default gta; see mailboxes.json).
+ * GitHub Actions tries every hour and runs each mailbox that is in its 7–11 am, in parallel
+ * (GitHub sometimes skips a run, hence the many tries); the PC backup (pc-run.mjs) runs GTA at
+ * 8:30 am. The first run that gets going sends; the others see that today is taken.
+ * All times and dates are the mailbox's own (Sydney time for Australia).
  *
- *   1. Skips weekends, Fridays, Ontario holidays and Dec 24 – Jan 1.
+ *   1. Skips weekends, Fridays, the country's holidays and Dec 24 – Jan 1.
  *   2. Sends only between 7 and 11 am. The cloud's 11 am run instead checks that emails went
  *      out today and that leads aren't running out, and fails (GitHub emails you) if not.
  *   3. Takes the day on GitHub (data/ramp.json) before sending, so two runs never both send.
  *      A run that can't send at all (no connection, login refused, crash) gives the day back,
  *      so the next try, cloud or PC, can still send.
  *   4. Handles stop replies and bounces, then picks today's volume (decide()):
- *      10 -> 25 -> 35 -> 50 a day, moving up only after enough days at a level with low
+ *      5 -> 10 -> 25 -> 35 -> 50 a day, moving up only after enough days at a level with low
  *      bounces / stop replies and no Gmail pushback, and moving down when those go bad.
  *   5. Sends, then tops up leads (find-leads.ts) when fewer than 3 days' worth are left.
  *
@@ -18,11 +20,15 @@
  *   npx tsx scripts/outreach/daily.ts --dry      # preview only
  *   npx tsx scripts/outreach/daily.ts --dry --force   # ignore day/time rules (testing)
  *   npx tsx scripts/outreach/daily.ts --check    # the 11 am check, now
+ * Another mailbox: set OUTREACH_MAILBOX=ottawa (PowerShell: $env:OUTREACH_MAILBOX="ottawa").
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { arg, BLOCK_FILE, DATA_DIR, ERRORS_FILE, LEADS_FILE, loadEnv, readCsv, readSuppress, SENT_FILE, sentOn, ymd, type Lead } from "./lib";
+import {
+  arg, BLOCK_FILE, DATA_DIR, ERRORS_FILE, LEADS_FILE, loadEnv, MAILBOX, readCsv, readSuppress, SENT_FILE, sentOn, ymd,
+  type Country, type Lead,
+} from "./lib";
 
 const dry = arg("dry") === "true";
 const force = arg("force") === "true";
@@ -36,10 +42,11 @@ const DISPOSABLE = RUNNER !== "local";
 
 // ---------- adaptive volume ----------
 // One Gmail mailbox tops out at 50/day; more than that needs more mailboxes.
-export const LEVELS = [10, 25, 35, 50];
-const MIN_DAYS = [4, 5, 5]; // sending days at a level before it can move up
+// A new mailbox starts at 5/day to warm up (GTA started at 10 before this level existed).
+export const LEVELS = [5, 10, 25, 35, 50];
+const MIN_DAYS = [5, 4, 5, 5]; // sending days at a level before it can move up
 const MIN_SAMPLE = 20; // emails at a level before its numbers mean anything
-// Bounces above BAD step down first, so 7.5% only applies to the first step up (10 -> 25).
+// Bounces above BAD step down first, so 7.5% only applies to the steps up to 25/day.
 const GOOD = { bounce: 0.075, stop: 0.05 };
 const BAD = { bounce: 0.05, stop: 0.08 };
 export const RAMP_FILE = path.join(DATA_DIR, "ramp.json");
@@ -80,7 +87,10 @@ export function decide(r: Ramp, h: Health, blocked: boolean, today: string): { r
 export function loadRamp(today: string): Ramp {
   try { return JSON.parse(fs.readFileSync(RAMP_FILE, "utf8")); } catch { return { level: 0, daysAtLevel: 0, levelSince: today }; }
 }
-const saveRamp = (r: Ramp) => fs.writeFileSync(RAMP_FILE, JSON.stringify(r, null, 2) + "\n");
+const saveRamp = (r: Ramp) => {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(RAMP_FILE, JSON.stringify(r, null, 2) + "\n");
+};
 
 /** Bounces, stop replies and Gmail pushbacks among emails sent since the current level began. */
 function health(since: string): Health {
@@ -98,14 +108,48 @@ const nthMonday = (y: number, m: number, n: number) => {
   d.setDate(1 + ((8 - d.getDay()) % 7) + 7 * (n - 1));
   return ymd(d);
 };
+const lastMonday = (y: number, m: number) => {
+  const d = new Date(y, m + 1, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return ymd(d);
+};
+const plusDays = (day: string, n: number) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return ymd(new Date(y, m - 1, d + n));
+};
+/** Easter Sunday (anonymous Gregorian algorithm). */
+function easter(y: number) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return ymd(new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1));
+}
 
-function badDay(d: Date): string | null {
-  const day = d.getDay(), m = d.getMonth(), date = d.getDate(), y = d.getFullYear();
-  if (day === 0 || day === 6) return "weekend";
-  if (day === 5) return "Friday";
-  if ((m === 11 && date >= 24) || (m === 0 && date === 1)) return "holiday season";
+/** Weekday public holidays that fall Mon–Thu (Fridays are skipped anyway). */
+export function holidays(y: number, country: Country): Record<string, string> {
+  if (country === "US") {
+    const thanksgiving = new Date(y, 10, 1);
+    thanksgiving.setDate(1 + ((11 - thanksgiving.getDay()) % 7) + 21);
+    return {
+      [nthMonday(y, 0, 3)]: "Martin Luther King Jr. Day", [lastMonday(y, 4)]: "Memorial Day", [`${y}-06-19`]: "Juneteenth",
+      [`${y}-07-04`]: "Independence Day", [nthMonday(y, 8, 1)]: "Labor Day", [`${y}-11-11`]: "Veterans Day",
+      [ymd(thanksgiving)]: "Thanksgiving",
+    };
+  }
+  if (country === "GB") {
+    return {
+      [plusDays(easter(y), 1)]: "Easter Monday", [nthMonday(y, 4, 1)]: "Early May bank holiday",
+      [lastMonday(y, 4)]: "Spring bank holiday", [lastMonday(y, 7)]: "Summer bank holiday",
+    };
+  }
+  if (country === "AU") {
+    return {
+      [`${y}-01-26`]: "Australia Day", [plusDays(easter(y), 1)]: "Easter Monday", [`${y}-04-25`]: "Anzac Day",
+      [nthMonday(y, 5, 2)]: "King's Birthday", [nthMonday(y, 9, 1)]: "Labour Day",
+    };
+  }
   const victoria = new Date(y, 4, 24); victoria.setDate(24 - ((victoria.getDay() + 6) % 7)); // Monday on/before May 24
-  const holidays: Record<string, string> = {
+  return {
     [`${y}-07-01`]: "Canada Day",
     [nthMonday(y, 1, 3)]: "Family Day",
     [ymd(victoria)]: "Victoria Day",
@@ -113,7 +157,14 @@ function badDay(d: Date): string | null {
     [nthMonday(y, 8, 1)]: "Labour Day",
     [nthMonday(y, 9, 2)]: "Thanksgiving",
   };
-  return holidays[ymd(d)] ?? null;
+}
+
+export function badDay(d: Date, country: Country = MAILBOX.country): string | null {
+  const day = d.getDay(), m = d.getMonth(), date = d.getDate();
+  if (day === 0 || day === 6) return "weekend";
+  if (day === 5) return "Friday";
+  if ((m === 11 && date >= 24) || (m === 0 && date === 1)) return "holiday season";
+  return holidays(d.getFullYear(), country)[ymd(d)] ?? null;
 }
 
 function available() {
@@ -134,7 +185,8 @@ const gitEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "nev
 const git = (...a: string[]) => spawnSync("git", a, { cwd: REPO, encoding: "utf8", env: gitEnv, timeout: 120_000 });
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const firstLine = (s: string | null | undefined) => (s ?? "").trim().split("\n")[0] || "no details";
-const alert = (msg: string) => (RUNNER === "cloud" ? `::error title=Outreach needs attention::${msg}` : `ALERT: ${msg}`);
+const alert = (msg: string) =>
+  RUNNER === "cloud" ? `::error title=Outreach (${MAILBOX.label}) needs attention::${msg}` : `ALERT (${MAILBOX.label}): ${msg}`;
 
 /**
  * Take today on GitHub before sending anything, so the cloud and the PC never both send.
@@ -147,13 +199,14 @@ export function claimToday(today: string): Ramp | null {
     return null;
   }
   const id = `${RUNNER} ${new Date().toISOString()}`;
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  // Up to 9 mailboxes take their day at the same moment: allow for many pushes racing.
+  for (let attempt = 1; attempt <= 8; attempt++) {
     const r = loadRamp(today);
     if (r.lastRun === today && !force) { console.log(`Skipping: today is already taken (${r.claim ?? "an earlier run"}).`); return null; }
     const mine: Ramp = { ...r, lastRun: today, claim: id };
     saveRamp(mine);
     git("add", RAMP_FILE);
-    const commit = git("commit", "-q", "-m", `Outreach: ${RUNNER} run takes ${today}`);
+    const commit = git("commit", "-q", "-m", `Outreach ${MAILBOX.id}: ${RUNNER} run takes ${today}`);
     const push = commit.status === 0 ? git("push", "-q", "origin", "HEAD:main") : commit;
     if (push.status === 0) return mine;
     console.log(`Couldn't record today's run on GitHub (try ${attempt}): ${firstLine(push.stderr || push.stdout)}`);
@@ -165,7 +218,7 @@ export function claimToday(today: string): Ramp | null {
     // Usually another run pushed first: take GitHub's copy and look again.
     if (commit.status === 0) git("reset", "-q", "--hard", "HEAD~1");
     if (git("fetch", "-q", "origin", "main").status === 0) git("reset", "-q", "--hard", "origin/main");
-    sleepSync(5_000 * attempt);
+    sleepSync(2_000 * attempt + Math.random() * 5_000);
   }
   console.log("Skipping: couldn't record today's run on GitHub, so not sending (avoids double emails).");
   return null;
@@ -177,7 +230,9 @@ function releaseToday(before: Ramp, today: string, why: string) {
   saveRamp({ ...r, lastRun: before.lastRun, claim: undefined, planned: undefined, failed: { day: today, why } });
   // Upload everything now (stop replies found this morning too), so the run that sends next has it all.
   git("add", path.relative(REPO, DATA_DIR));
-  if (git("commit", "-q", "-m", `Outreach: ${RUNNER} run gives ${today} back (${why})`).status === 0) git("push", "-q", "origin", "HEAD:main");
+  if (git("commit", "-q", "-m", `Outreach ${MAILBOX.id}: ${RUNNER} run gives ${today} back (${why})`).status === 0) {
+    for (let i = 0; i < 4 && git("push", "-q", "origin", "HEAD:main").status !== 0; i++) git("pull", "-q", "--rebase", "origin", "main");
+  }
   console.log(`Gave today back (${why}): the next try, cloud or PC, can still send before ${LATEST_HOUR} am.`);
 }
 
@@ -232,10 +287,11 @@ function sendToday(before: Ramp, start: Ramp, today: string) {
   if (code === 0 && n > 0) saveRamp({ ...state, daysAtLevel: state.daysAtLevel + 1 });
   if (code === 3) console.log("Gmail pushed back: tomorrow is a rest day, then a lower volume.");
   if (code === 4) {
+    const where = MAILBOX.id === "gta" ? "OUTREACH_SMTP_PASS" : `this mailbox's "pass" in OUTREACH_MAILBOXES`;
     console.log(alert(
-      "Gmail refused the login. If you changed your Google password or turned off 2-Step Verification, the App Password " +
-      "stopped working: make a new one at myaccount.google.com/apppasswords and put it in GitHub (Settings > Secrets > " +
-      "Actions > OUTREACH_SMTP_PASS) and in .env. If only the cloud gets this, Google may be blocking GitHub's servers; the PC backup still tries.",
+      `Gmail refused the login for ${process.env.OUTREACH_SMTP_USER}. If you changed its Google password or turned off 2-Step ` +
+      "Verification, the App Password stopped working: make a new one at myaccount.google.com/apppasswords and put it in GitHub " +
+      `(Settings > Secrets > Actions > ${where}) and in .env. If only the cloud gets this, Google may be blocking GitHub's servers.`,
     ));
     if (RUNNER === "cloud") process.exitCode = 1;
   }
@@ -248,13 +304,14 @@ function sendToday(before: Ramp, start: Ramp, today: string) {
 
 function main() {
   const now = new Date();
-  console.log(`Daily outreach ${now.toLocaleString()} [${RUNNER}]${dry ? " (dry run)" : ""}`);
+  console.log(`Daily outreach, ${MAILBOX.label} (${MAILBOX.id}), ${now.toLocaleString()} ${MAILBOX.tz} [${RUNNER}]${dry ? " (dry run)" : ""}`);
   loadEnv();
   const REQUIRED = ["OUTREACH_SMTP_HOST", "OUTREACH_SMTP_PORT", "OUTREACH_SMTP_USER", "OUTREACH_SMTP_PASS",
     "OUTREACH_FROM_NAME", "OUTREACH_MAILING_ADDRESS", "OUTREACH_BOOKING_LINK"];
   const missing = REQUIRED.filter((k) => !process.env[k]?.trim());
   if (missing.length) {
-    console.log(alert(`Not sending: these settings are missing or empty (GitHub: Settings > Secrets > Actions): ${missing.join(", ")}`));
+    const which = MAILBOX.id === "gta" ? "" : ` (OUTREACH_SMTP_USER/PASS come from this mailbox's entry in OUTREACH_MAILBOXES)`;
+    console.log(alert(`Not sending: these settings are missing or empty (GitHub: Settings > Secrets > Actions): ${missing.join(", ")}${which}`));
     process.exitCode = 1;
     return;
   }

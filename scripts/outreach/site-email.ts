@@ -15,7 +15,7 @@ import { Resolver } from "node:dns/promises";
 
 const UA = "Mozilla/5.0 (compatible; revcatch-lead-finder/1.0)";
 
-export type Hit = { email: string; source: string } | { blocked: true } | { offIcp: true } | null;
+export type Hit = { email: string; source: string } | { blocked: true } | { offIcp: true } | { notCompany: true } | null;
 
 // Not a contractor: suppliers, distributors, manufacturers, filter/parts shops, duct cleaners.
 // Checked against the business name (find-leads) and the home page's title and description.
@@ -122,7 +122,7 @@ const NO_SOLICIT = /(no|do not|don't)\s+(send\s+)?(unsolicited|commercial|market
 const LINK_RANK = [/contact/i, /quote|estimate/i, /about|team|location/i];
 // Social, map and directory pages: an address there is not the business's own site.
 const NOT_OWN_SITE =
-  /(^|\.)(facebook|instagram|linkedin|twitter|x|tiktok|youtube|pinterest|google|yelp|yellowpages|yp|canpages|411|n49|homestars|houzz|bbb|trustedpros|homeadvisor|thumbtack|kijiji|linktr|lnk|can1business)\.[a-z.]+$|(^|\.)(goo\.gl|g\.co|g\.page|wa\.me|share\.google|about\.google)$/;
+  /(^|\.)(facebook|instagram|linkedin|twitter|x|tiktok|youtube|pinterest|google|yelp|yellowpages|yp|canpages|411|n49|homestars|houzz|bbb|trustedpros|homeadvisor|thumbtack|kijiji|linktr|lnk|can1business|yell|checkatrade|mybuilder|ratedpeople|trustatrader|hipages|oneflare|truelocal|angi|angieslist|nextdoor|porch|bark|buildzoom|houzz)\.[a-z.]+$|(^|\.)(goo\.gl|g\.co|g\.page|wa\.me|share\.google|about\.google)$/;
 
 function contactLinks(home: Page): string[] {
   const host = hostOf(home.url);
@@ -152,6 +152,9 @@ const WEBMAIL = new Set([
   "yahoo.com", "yahoo.ca", "ymail.com", "rocketmail.com", "icloud.com", "me.com", "mac.com", "aol.com",
   "rogers.com", "bell.net", "bellnet.ca", "sympatico.ca", "cogeco.ca", "cogeco.net", "teksavvy.com", "shaw.ca",
   "telus.net", "videotron.ca", "eastlink.ca", "protonmail.com", "proton.me", "gmx.com", "mail.com", "zoho.com",
+  "comcast.net", "verizon.net", "att.net", "sbcglobal.net", "bellsouth.net", "optonline.net",
+  "btinternet.com", "sky.com", "virginmedia.com", "talktalk.net", "yahoo.co.uk", "hotmail.co.uk", "outlook.co.uk",
+  "bigpond.com", "bigpond.net.au", "optusnet.com.au", "iinet.net.au", "tpg.com.au", "outlook.com.au",
 ]);
 
 function score(e: string, hosts: string[]) {
@@ -194,7 +197,11 @@ async function deliverable(email: string, hosts: string[]): Promise<string | nul
   return known && (await takesMail(known)) ? `${local}@${known}` : null;
 }
 
-export async function findEmail(website: string): Promise<Hit> {
+/**
+ * company: in the UK and Australia a sole trader counts as a person under the email rules, so
+ * there only incorporated businesses are emailed: the site must say so ("Ltd", "Pty Ltd", ...).
+ */
+export async function findEmail(website: string, company?: RegExp): Promise<Hit> {
   const home = await get(website);
   if (!home || [website, home.url].some((u) => NOT_OWN_SITE.test(hostOf(u)))) return null;
   if (NO_SOLICIT.test(home.html)) return { blocked: true };
@@ -222,6 +229,7 @@ export async function findEmail(website: string): Promise<Hit> {
     }
   }
 
+  if (company && !pages.some((p) => company.test(entities(p.html.replace(TAG_RE, " "))))) return { notCompany: true };
   const hosts = [...new Set([hostOf(website), hostOf(home.url)])];
   const ranked = [...new Set(all.map((x) => x.e))]
     .map((e) => ({ e, s: score(e, hosts) }))

@@ -1,5 +1,5 @@
 /**
- * Finds ICP businesses across the GTA and the contact email each one
+ * Finds ICP businesses in one mailbox's region (OUTREACH_MAILBOX, see lib.ts) and the contact email each one
  * publishes on its own website. Phone-only businesses are kept too
  * (status "no_email") so you can call them.
  *
@@ -18,11 +18,18 @@
  * came from is saved in source_url as your record of implied consent.
  */
 import path from "node:path";
-import { arg, DATA_DIR, LEAD_COLS, LEADS_FILE, loadEnv, readCsv, readSuppress, sleep, writeCsv, type Lead } from "./lib";
+import { allLeads, arg, DATA_DIR, LEAD_COLS, LEADS_FILE, loadEnv, MAILBOX, readCsv, readSuppress, sleep, writeCsv, type Lead } from "./lib";
 import { findEmail, normUrl, NOT_CONTRACTOR_NAME } from "./site-email";
 
 loadEnv();
-const OVERTURE_FILE = path.join(DATA_DIR, "overture-gta.csv");
+// Written by overture.py: GTA's predates the other mailboxes, hence its name.
+const OVERTURE_FILE = path.join(DATA_DIR, MAILBOX.id === "gta" ? "overture-gta.csv" : "overture.csv");
+const GTA = MAILBOX.id === "gta"; // OpenStreetMap and Google searches are set up for the GTA only
+// UK and Australia: incorporated businesses only (see findEmail).
+const COMPANY: RegExp | undefined = {
+  GB: /\b(ltd|limited|llp|plc)\b|company (no|number|reg)|registered in (england|scotland|wales|northern ireland)/i,
+  AU: /\bpty\.?\s*(ltd|limited)\b|\bproprietary limited\b|\bACN\b/i,
+}[MAILBOX.country as string];
 
 // ICP: priority 1 = main target, 2 = second.
 const ICP: Record<string, { priority: number; osm: string[]; google: string[] }> = {
@@ -151,7 +158,7 @@ async function fromGoogle(key: string): Promise<Place[]> {
 // ---------- Overture Maps (run overture.py first) ----------
 function fromOverture(): Place[] {
   const rows = readCsv(OVERTURE_FILE);
-  if (!rows.length) { console.log("No data/overture-gta.csv: run `python scripts/outreach/overture.py` for ~2,700 more."); return []; }
+  if (!rows.length) { console.log(`No ${path.basename(OVERTURE_FILE)}: run \`python scripts/outreach/overture.py --mailbox ${MAILBOX.id}\`.`); return []; }
   const out = rows
     .filter((r) => icpKeys.includes(r.category))
     .map((r) => ({ name: r.name, category: r.category, website: normUrl(r.website), phone: r.phone, city: r.city }));
@@ -163,12 +170,12 @@ const digits = (s: string) => s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 async function main() {
-  console.log(`ICP: ${icpKeys.join(", ")} | area: GTA`);
-  const places: Place[] = arg("no-osm") ? [] : await fromOsm();
+  console.log(`ICP: ${icpKeys.join(", ")} | area: ${MAILBOX.label}`);
+  const places: Place[] = arg("no-osm") || !GTA ? [] : await fromOsm();
   places.push(...fromOverture());
   const gkey = process.env.GOOGLE_PLACES_API_KEY;
-  if (gkey) places.push(...(await fromGoogle(gkey)));
-  else console.log("No GOOGLE_PLACES_API_KEY in .env: skipping Google Places.");
+  if (gkey && GTA) places.push(...(await fromGoogle(gkey)));
+  else if (GTA) console.log("No GOOGLE_PLACES_API_KEY in .env: skipping Google Places.");
 
   // dedupe businesses across sources by website host, then phone
   const uniq: Place[] = [];
@@ -181,7 +188,8 @@ async function main() {
   }
 
   const existing = readCsv(LEADS_FILE) as Lead[];
-  const seen = new Set(existing.flatMap((l) => [l.email.toLowerCase(), digits(l.phone), hostOf(l.website)]).filter(Boolean));
+  // Every mailbox's leads: a business is only ever emailed from one mailbox.
+  const seen = new Set(allLeads().flatMap((l) => [l.email.toLowerCase(), digits(l.phone), hostOf(l.website)]).filter(Boolean));
   const todo = uniq
     .filter((p) => ![hostOf(p.website), digits(p.phone)].some((k) => k && seen.has(k)))
     .filter((p) => !NOT_CONTRACTOR_NAME.test(p.name)) // suppliers, manufacturers, duct cleaners...
@@ -206,12 +214,13 @@ async function main() {
   const worker = async () => {
     while (todo.length && (!target || emailCount() < target) && Date.now() < deadline) {
       const p = todo.shift()!;
-      const hit = p.website ? await findEmail(p.website) : null;
+      const hit = p.website ? await findEmail(p.website, COMPANY && !COMPANY.test(p.name) ? COMPANY : undefined) : null;
       done++;
       const email = hit && "email" in hit ? hit.email : "";
       if (email && (seen.has(email) || suppressed.has(email))) continue;
       if (email) seen.add(email);
-      const status = hit && "blocked" in hit ? "do_not_email" : hit && "offIcp" in hit ? "skip" : email ? "new" : "no_email";
+      const status = hit && "blocked" in hit ? "do_not_email" : hit && "offIcp" in hit ? "skip"
+        : hit && "notCompany" in hit ? "not_company" : email ? "new" : "no_email";
       fresh.push({
         email, business: p.name, category: p.category, priority: String(ICP[p.category].priority), city: p.city,
         website: p.website, phone: p.phone, source_url: email ? (hit as { source: string }).source : "",
