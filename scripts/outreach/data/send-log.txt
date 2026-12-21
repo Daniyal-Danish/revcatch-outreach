@@ -206,3 +206,37 @@ SENDING: 25 emails
 [23/25] sent -> contact@jmelvinassociates.com
 [24/25] sent -> info@belcomfort.com
 [25/25] sent -> info@kwenergyhomeservices.com
+
+===== Mon Dec 21 08:17:34 EST 2026 (workflow_dispatch) =====
+Daily outreach, GTA (gta), 12/21/2026, 7:45:36 AM America/Toronto [cloud]
+  BOUNCED Electrolux Service Centre <webmaster@electroluxservicecentre.ca>: "Delivery Status Notification (Failure)"
+Inbox check: 0 new replies, 0 unsubscribed, 1 bounced.
+
+Staying at 25/day: day 3 of at least 5 at this level (50 sent at this level, 2.0% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 25 emails
+
+[1/25] sent -> joseph@talonmechanical.com
+[2/25] sent -> info@walltek.ca
+[3/25] sent -> service@simmcohvac.com
+[4/25] sent -> info@ontarioheatingltd.com
+[5/25] sent -> info@apexair.ca
+[6/25] sent -> drcomfort@worldofcomfort.ca
+[7/25] sent -> info@jpscanada.com
+[8/25] sent -> arrowsmithmech@gmail.com
+[9/25] sent -> info@mmshvac.ca
+[10/25] sent -> info@coolcheck.ca
+[11/25] sent -> office@absolutecontrol.ca
+[12/25] sent -> clientservice@nutechairsystem.ca
+[13/25] sent -> support@deltathci.ca
+[14/25] sent -> lisa@arseneauhomecomfort.com
+[15/25] sent -> dalsoncanada@gmail.com
+[16/25] sent -> omenergy70@yahoo.com
+[17/25] sent -> customerservice@mcmech.ca
+[18/25] sent -> info@ascotair.com
+[19/25] sent -> info@newtownenergy.ca
+[20/25] sent -> info@reliablemechanical.ca
+[21/25] sent -> info@pinnacle-group.ca
+[22/25] sent -> info@canadahvac.com
+[23/25] sent -> info@airex.ca
+[24/25] sent -> email@smilehvac.ca
+[25/25] sent -> info@gtadesigns.ca
