@@ -240,3 +240,37 @@ SENDING: 25 emails
 [23/25] sent -> info@airex.ca
 [24/25] sent -> email@smilehvac.ca
 [25/25] sent -> info@gtadesigns.ca
+
+===== Tue Dec 22 07:40:46 EST 2026 (schedule) =====
+Daily outreach, GTA (gta), 12/22/2026, 7:08:00 AM America/Toronto [cloud]
+  BOUNCED Metro Air Limited <info@pinnacle-group.ca>: "Delivery Status Notification (Failure)"
+Inbox check: 0 new replies, 0 unsubscribed, 1 bounced.
+
+Staying at 25/day: day 4 of at least 5 at this level (75 sent at this level, 2.7% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 25 emails
+
+[1/25] sent -> shawn.mohabir@cu-mechanical.com
+[2/25] sent -> info@airmakers.ca
+[3/25] sent -> info@lasercontrols.ca
+[4/25] sent -> info@cynergymechanical.ca
+[5/25] sent -> info@aircomhvac.ca
+[6/25] sent -> credit@wolseleyexpress.com
+[7/25] sent -> dispatch@cozycastle.ca
+[8/25] sent -> info@allgreenenergysolutions.com
+[9/25] sent -> parts@hts.com
+[10/25] sent -> info@coolaidmechanical.com
+[11/25] sent -> info@rhvca.com
+[12/25] sent -> info@gtaclimatecare.com
+[13/25] sent -> info@asheatingcooling.com
+[14/25] sent -> service@mapleair.com
+[15/25] sent -> dan@caputogroup.ca
+[16/25] sent -> service@hometradestandards.com
+[17/25] sent -> info@elevatehs.ca
+[18/25] sent -> support@umsol.ca
+[19/25] sent -> care@golime.com
+[20/25] sent -> info@coralmechanical.ca
+[21/25] sent -> support@heavenly-heat.ca
+[22/25] sent -> info@mckinnonheating.com
+[23/25] sent -> info@torontoairsystems.com
+[24/25] sent -> tal@tasaair.ca
+[25/25] sent -> info@abudgetair.com
