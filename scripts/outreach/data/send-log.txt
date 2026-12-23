@@ -274,3 +274,36 @@ SENDING: 25 emails
 [23/25] sent -> info@torontoairsystems.com
 [24/25] sent -> tal@tasaair.ca
 [25/25] sent -> info@abudgetair.com
+
+===== Wed Dec 23 08:21:11 EST 2026 (workflow_dispatch) =====
+Daily outreach, GTA (gta), 12/23/2026, 7:46:00 AM America/Toronto [cloud]
+Inbox check: 0 new replies, 0 unsubscribed, 0 bounced.
+
+Staying at 25/day: day 5 of at least 5 at this level (100 sent at this level, 2.0% bounced, 0.0% stop replies, 0 Gmail pushbacks).
+SENDING: 25 emails
+
+[1/25] sent -> zahid@bridgehomeservices.ca
+[2/25] sent -> info@crystalkeystone.ca
+[3/25] sent -> info@energyclean.ca
+[4/25] sent -> info@tradeia.com
+[5/25] sent -> info@cozycomfortplus.com
+[6/25] sent -> info@merrit.ca
+[7/25] sent -> customerservice@climanetics.ca
+[8/25] sent -> contact@alpheating.ca
+[9/25] sent -> service@airwaysystems.ca
+[10/25] sent -> info@greenlifehvac.ca
+[11/25] sent -> service@sychem.ca
+[12/25] sent -> info@bphvac.ca
+[13/25] sent -> airsensemech@gmail.com
+[14/25] sent -> laurar@trustmechanicalsolutions.ca
+[15/25] sent -> info@multitempsystems.com
+[16/25] sent -> info@airpoint.ca
+[17/25] sent -> service@martinohvac.com
+[18/25] sent -> hvacsales@bestclimateinc.com
+[19/25] sent -> info@ecotechmechanical.ca
+[20/25] sent -> info@handc.ca
+[21/25] sent -> office@summersandsmith.com
+[22/25] sent -> mail@gaenns.com
+[23/25] sent -> hello@comfortnext.ca
+[24/25] sent -> contact@paritygo.com
+[25/25] sent -> haegeun@songshvac.com
